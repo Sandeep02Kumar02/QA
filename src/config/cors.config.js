@@ -234,12 +234,20 @@ export const corsOptions = {
  * @returns {string[]} Array of currently allowed origin URLs
  * 
  * @example
- * import { getConfiguredOrigins } from './cors.config.js';
+ * import { getConfiguredOrigins, getAllowedOrigins } from './cors.config.js';
  * console.log('Allowed origins:', getConfiguredOrigins());
  */
 export const getConfiguredOrigins = () => {
   return getAllowedOrigins();
 };
+
+/**
+ * Exported version of getAllowedOrigins for external use.
+ * Returns all allowed origins based on current environment.
+ * 
+ * @returns {string[]} Array of allowed origin URLs
+ */
+export { getAllowedOrigins };
 
 /**
  * Utility function to check if a specific origin is allowed.

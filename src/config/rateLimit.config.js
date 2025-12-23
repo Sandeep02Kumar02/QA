@@ -72,31 +72,16 @@ const getLimit = () => {
 };
 
 /**
- * Custom key generator function for extracting client IP address
- * Handles various proxy configurations and forwarded headers
+ * Note on Key Generation:
  * 
- * @param {object} req - Express request object
- * @returns {string} Client IP address for rate limiting
+ * We use the default express-rate-limit keyGenerator which:
+ * 1. Properly handles IPv6 addresses with ipKeyGenerator helper
+ * 2. Respects the 'trust proxy' Express setting
+ * 3. Automatically parses X-Forwarded-For when trust proxy is enabled
+ * 
+ * The default behavior is preferred over custom implementation
+ * to ensure proper IPv6 support and avoid rate limit bypasses.
  */
-const keyGenerator = (req) => {
-  // Check for forwarded IP (when behind a proxy/load balancer)
-  // TRUST_PROXY must be enabled in Express for this to work securely
-  const forwardedFor = req.headers['x-forwarded-for'];
-  if (forwardedFor) {
-    // x-forwarded-for may contain multiple IPs, take the first (client IP)
-    const ips = forwardedFor.split(',').map(ip => ip.trim());
-    return ips[0];
-  }
-  
-  // Check for real IP header (used by some proxies like Nginx)
-  const realIp = req.headers['x-real-ip'];
-  if (realIp) {
-    return realIp;
-  }
-  
-  // Fall back to direct connection IP
-  return req.ip || req.connection?.remoteAddress || 'unknown';
-};
 
 /**
  * Skip function to whitelist certain requests from rate limiting
@@ -112,8 +97,9 @@ const skip = (req) => {
   }
   
   // Skip requests from localhost in development mode
+  // Uses Express's built-in req.ip for proper IPv6 handling
   if (isDevelopment) {
-    const clientIp = keyGenerator(req);
+    const clientIp = req.ip;
     if (clientIp === '127.0.0.1' || clientIp === '::1' || clientIp === 'localhost') {
       return true;
     }
@@ -123,7 +109,7 @@ const skip = (req) => {
   const whitelistedIps = process.env.RATE_LIMIT_WHITELIST;
   if (whitelistedIps) {
     const whitelist = whitelistedIps.split(',').map(ip => ip.trim());
-    const clientIp = keyGenerator(req);
+    const clientIp = req.ip;
     if (whitelist.includes(clientIp)) {
       return true;
     }
@@ -163,7 +149,6 @@ const createRateLimitMessage = (type = 'general') => ({
  * @property {string} standardHeaders - RateLimit header standard ('draft-8')
  * @property {boolean} legacyHeaders - Disable legacy X-RateLimit-* headers
  * @property {object} message - Custom response for rate-limited requests
- * @property {Function} keyGenerator - Function to extract client identifier
  * @property {Function} skip - Function to whitelist certain requests
  */
 export const rateLimitConfig = {
@@ -198,14 +183,11 @@ export const rateLimitConfig = {
   message: createRateLimitMessage('general'),
   
   /**
-   * Custom function to extract client identifier for rate limiting
-   * Handles proxy environments and forwarded headers
-   */
-  keyGenerator: keyGenerator,
-  
-  /**
    * Function to skip rate limiting for certain requests
    * Whitelists health checks and optionally localhost in development
+   * 
+   * Note: We use the default keyGenerator from express-rate-limit
+   * which properly handles IPv6 addresses and proxy configurations.
    */
   skip: skip
 };
