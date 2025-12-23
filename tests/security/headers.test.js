@@ -1,180 +1,298 @@
 /**
- * Security Headers Tests
+ * Security Headers Test Suite
  * 
- * Verifies that helmet.js security headers are properly configured.
- * Tests CSP, X-Frame-Options, HSTS, and other security headers.
+ * Comprehensive test file for verifying that helmet.js middleware correctly
+ * sets all security headers including Content-Security-Policy, X-Frame-Options,
+ * X-Content-Type-Options, Strict-Transport-Security, Referrer-Policy, and more.
+ * 
+ * Test Coverage (Section 0.8.2):
+ * - Content-Security-Policy with 'self' directive
+ * - X-Frame-Options as SAMEORIGIN for clickjacking prevention
+ * - X-Content-Type-Options as nosniff for MIME-type sniffing prevention
+ * - Strict-Transport-Security (HSTS) with maxAge >= 31536000
+ * - Referrer-Policy as no-referrer
+ * - X-Powered-By header removal to reduce fingerprinting
+ * - X-XSS-Protection disabled (modern best practice)
+ * - X-DNS-Prefetch-Control header
+ * - X-Permitted-Cross-Domain-Policies header
+ * 
+ * Security Standards Applied:
+ * - OWASP Node.js Security Guidelines
+ * - HTTP Security Headers Best Practices
+ * - Mozilla Server Side TLS Guidelines
  * 
  * @module tests/security/headers.test
+ * @requires supertest
+ * @requires jest
  */
 
-import { jest } from '@jest/globals';
 import request from 'supertest';
-import express from 'express';
-import helmet from 'helmet';
-import { helmetConfig } from '../../src/config/helmet.config.js';
+import { app } from '../../src/index.js';
 
 /**
- * Creates test Express app with helmet middleware
- * @returns {express.Application} Configured test app
+ * Security Headers Tests
+ * 
+ * Test suite for verifying helmet.js middleware correctly configures
+ * all HTTP security headers to protect against common web vulnerabilities.
+ * 
+ * Tests are organized by individual header verification to ensure
+ * comprehensive coverage and easy debugging of security misconfigurations.
  */
-const createTestApp = () => {
-  const app = express();
-  app.use(helmet(helmetConfig));
-  
-  app.get('/test', (req, res) => {
-    res.json({ success: true, message: 'Test endpoint' });
-  });
-  
-  return app;
-};
-
 describe('Security Headers Tests', () => {
-  let app;
-  
-  beforeAll(() => {
-    app = createTestApp();
+  /**
+   * Test endpoint used for header verification
+   * Using /api/health as it's a standard endpoint that should always be available
+   */
+  const TEST_ENDPOINT = '/api/health';
+
+  /**
+   * Test: Content-Security-Policy Header Presence
+   * 
+   * Verifies that the CSP header is present in responses.
+   * CSP prevents XSS attacks and code injection by specifying
+   * which content sources are allowed to be loaded.
+   * 
+   * Security Benefit: Prevents XSS, code injection
+   * Reference: Section 0.5.2, Section 0.8.2
+   */
+  test('should include Content-Security-Policy header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT)
+      .expect('Content-Type', /json/);
+
+    // Verify CSP header is present
+    expect(response.headers['content-security-policy']).toBeDefined();
+    
+    // Verify CSP contains default-src 'self' directive
+    // This restricts content loading to same origin by default
+    const cspHeader = response.headers['content-security-policy'];
+    expect(cspHeader).toMatch(/default-src\s+'self'/);
   });
-  
-  describe('Content-Security-Policy Header', () => {
+
+  /**
+   * Test: X-Frame-Options Header
+   * 
+   * Verifies that X-Frame-Options header is present and set to
+   * SAMEORIGIN or DENY to prevent clickjacking attacks.
+   * 
+   * Security Benefit: Prevents clickjacking attacks
+   * Reference: Section 0.5.2, Section 0.8.2
+   */
+  test('should include X-Frame-Options header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // X-Frame-Options should be present
+    const xFrameOptions = response.headers['x-frame-options'];
+    expect(xFrameOptions).toBeDefined();
     
-    test('CSP header should be present', async () => {
-      const response = await request(app).get('/test');
-      
-      expect(response.headers['content-security-policy']).toBeDefined();
-    });
-    
-    test('CSP should include default-src directive', async () => {
-      const response = await request(app).get('/test');
-      const csp = response.headers['content-security-policy'];
-      
-      expect(csp).toMatch(/default-src/);
-    });
-    
+    // Value must be SAMEORIGIN or DENY
+    expect(['SAMEORIGIN', 'DENY', 'sameorigin', 'deny']).toContain(
+      xFrameOptions.toUpperCase()
+    );
   });
-  
-  describe('X-Frame-Options Header', () => {
+
+  /**
+   * Test: X-Content-Type-Options Header
+   * 
+   * Verifies that X-Content-Type-Options is set to 'nosniff' to prevent
+   * browsers from MIME-sniffing a response away from the declared content-type.
+   * 
+   * Security Benefit: Prevents MIME-type sniffing attacks
+   * Reference: Section 0.5.2, Section 0.8.2
+   */
+  test('should include X-Content-Type-Options header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // X-Content-Type-Options header should be present
+    expect(response.headers['x-content-type-options']).toBeDefined();
     
-    test('X-Frame-Options header should be present', async () => {
-      const response = await request(app).get('/test');
-      
-      // Either X-Frame-Options or CSP frame-ancestors should be set
-      const hasXFrameOptions = response.headers['x-frame-options'] !== undefined;
-      const csp = response.headers['content-security-policy'];
-      const hasFrameAncestors = csp && csp.includes('frame-ancestors');
-      
-      expect(hasXFrameOptions || hasFrameAncestors).toBe(true);
-    });
-    
-    test('X-Frame-Options should be SAMEORIGIN or DENY', async () => {
-      const response = await request(app).get('/test');
-      const xFrameOptions = response.headers['x-frame-options'];
-      
-      if (xFrameOptions) {
-        expect(['SAMEORIGIN', 'DENY']).toContain(xFrameOptions);
-      }
-    });
-    
+    // Value must be 'nosniff'
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
   });
-  
-  describe('X-Content-Type-Options Header', () => {
+
+  /**
+   * Test: Strict-Transport-Security (HSTS) Header
+   * 
+   * Verifies that HSTS header is present with:
+   * - max-age >= 31536000 (1 year)
+   * - includeSubDomains directive
+   * 
+   * Security Benefit: Forces HTTPS connections, prevents downgrade attacks
+   * Reference: Section 0.5.2, Section 0.8.2
+   */
+  test('should include Strict-Transport-Security (HSTS) header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // HSTS header should be present
+    const hstsHeader = response.headers['strict-transport-security'];
+    expect(hstsHeader).toBeDefined();
     
-    test('X-Content-Type-Options should be present', async () => {
-      const response = await request(app).get('/test');
-      
-      expect(response.headers['x-content-type-options']).toBeDefined();
-    });
+    // Verify max-age is at least 31536000 (1 year = 365 days * 24 hours * 60 min * 60 sec)
+    const maxAgeMatch = hstsHeader.match(/max-age=(\d+)/i);
+    expect(maxAgeMatch).not.toBeNull();
     
-    test('X-Content-Type-Options should be nosniff', async () => {
-      const response = await request(app).get('/test');
-      
-      expect(response.headers['x-content-type-options']).toBe('nosniff');
-    });
+    const maxAgeValue = parseInt(maxAgeMatch[1], 10);
+    expect(maxAgeValue).toBeGreaterThanOrEqual(31536000);
     
+    // Verify includeSubDomains is present
+    expect(hstsHeader.toLowerCase()).toContain('includesubdomains');
   });
-  
-  describe('Strict-Transport-Security Header', () => {
-    
-    test('HSTS header should be present', async () => {
-      const response = await request(app).get('/test');
-      
-      expect(response.headers['strict-transport-security']).toBeDefined();
-    });
-    
-    test('HSTS max-age should be at least 31536000 (1 year)', async () => {
-      const response = await request(app).get('/test');
-      const hsts = response.headers['strict-transport-security'];
-      
-      if (hsts) {
-        const maxAgeMatch = hsts.match(/max-age=(\d+)/);
-        if (maxAgeMatch) {
-          const maxAge = parseInt(maxAgeMatch[1], 10);
-          expect(maxAge).toBeGreaterThanOrEqual(31536000);
-        }
-      }
-    });
-    
+
+  /**
+   * Test: X-Powered-By Header Removal
+   * 
+   * Verifies that X-Powered-By header is NOT present in responses.
+   * This header reveals server technology and version, enabling
+   * targeted attacks against known vulnerabilities.
+   * 
+   * Security Benefit: Reduces server fingerprinting
+   * Reference: Section 0.5.2, Section 0.8.2
+   */
+  test('should NOT include X-Powered-By header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // X-Powered-By should be undefined/absent to prevent fingerprinting
+    expect(response.headers['x-powered-by']).toBeUndefined();
   });
-  
-  describe('X-Powered-By Header', () => {
+
+  /**
+   * Test: Referrer-Policy Header
+   * 
+   * Verifies that Referrer-Policy header is set to 'no-referrer'
+   * to prevent leaking sensitive URL information.
+   * 
+   * Security Benefit: Prevents referrer information leakage
+   * Reference: Section 0.5.2, Section 0.8.2
+   */
+  test('should include Referrer-Policy header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // Referrer-Policy header should be present
+    expect(response.headers['referrer-policy']).toBeDefined();
     
-    test('X-Powered-By header should NOT be present', async () => {
-      const response = await request(app).get('/test');
-      
-      expect(response.headers['x-powered-by']).toBeUndefined();
-    });
-    
+    // Value should be 'no-referrer' as configured in helmet
+    expect(response.headers['referrer-policy']).toBe('no-referrer');
   });
-  
-  describe('Referrer-Policy Header', () => {
+
+  /**
+   * Test: X-XSS-Protection Header (Modern Best Practice)
+   * 
+   * Verifies that X-XSS-Protection is disabled (set to '0') per modern
+   * security best practices. This legacy header has been deprecated
+   * in modern browsers and CSP provides superior protection.
+   * 
+   * Security Benefit: Prevents legacy XSS filter bugs in older browsers
+   * Reference: Section 0.5.2 - Modern browsers deprecated this feature
+   */
+  test('should disable X-XSS-Protection header (modern best practice)', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // If X-XSS-Protection header exists, it should be set to '0'
+    // Per Section 0.5.2, modern browsers have deprecated this feature
+    // and helmet.js sets it to '0' to prevent legacy filter bugs
+    const xssProtection = response.headers['x-xss-protection'];
     
-    test('Referrer-Policy header should be present', async () => {
-      const response = await request(app).get('/test');
-      
-      expect(response.headers['referrer-policy']).toBeDefined();
-    });
-    
+    if (xssProtection !== undefined) {
+      expect(xssProtection).toBe('0');
+    }
+    // If header is not present, that's also acceptable as CSP provides protection
   });
-  
-  describe('X-XSS-Protection Header', () => {
+
+  /**
+   * Test: X-DNS-Prefetch-Control Header
+   * 
+   * Verifies that X-DNS-Prefetch-Control is set to 'off' to prevent
+   * DNS prefetching which can leak visited URLs.
+   * 
+   * Security Benefit: Prevents DNS prefetch information leakage
+   * Reference: Section 0.5.2 - Helmet.js configuration
+   */
+  test('should include X-DNS-Prefetch-Control header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // X-DNS-Prefetch-Control header should be present
+    expect(response.headers['x-dns-prefetch-control']).toBeDefined();
     
-    test('X-XSS-Protection should be disabled (0) per modern best practices', async () => {
-      const response = await request(app).get('/test');
-      const xssProtection = response.headers['x-xss-protection'];
-      
-      // Modern helmet.js sets this to '0' or doesn't set it at all
-      // Both are acceptable as CSP provides better protection
-      if (xssProtection) {
-        expect(xssProtection).toBe('0');
-      }
-    });
-    
+    // Value should be 'off' to prevent DNS prefetch leakage
+    expect(response.headers['x-dns-prefetch-control']).toBe('off');
   });
-  
-  describe('Complete Security Headers Check', () => {
+
+  /**
+   * Test: X-Permitted-Cross-Domain-Policies Header
+   * 
+   * Verifies that X-Permitted-Cross-Domain-Policies is set to 'none'
+   * to prevent Adobe Flash and Acrobat from loading cross-domain content.
+   * 
+   * Security Benefit: Prevents cross-domain policy exploitation
+   * Reference: Section 0.5.2 - Helmet.js configuration
+   */
+  test('should include X-Permitted-Cross-Domain-Policies header', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // X-Permitted-Cross-Domain-Policies header should be present
+    expect(response.headers['x-permitted-cross-domain-policies']).toBeDefined();
     
-    test('response should include all critical security headers', async () => {
-      const response = await request(app).get('/test');
-      const headers = response.headers;
-      
-      // Critical security headers that should always be present
-      const criticalHeaders = [
-        'content-security-policy',
-        'x-content-type-options',
-        'strict-transport-security'
-      ];
-      
-      criticalHeaders.forEach(header => {
-        expect(headers[header]).toBeDefined();
-      });
-    });
-    
-    test('response should have success status', async () => {
-      const response = await request(app).get('/test');
-      
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-    });
-    
+    // Value should be 'none' to prevent cross-domain policy exploitation
+    expect(response.headers['x-permitted-cross-domain-policies']).toBe('none');
   });
-  
+
+  /**
+   * Test: All Critical Security Headers Present
+   * 
+   * Comprehensive verification that all critical security headers
+   * are present in the response. This serves as a sanity check
+   * to ensure helmet.js middleware is properly configured.
+   * 
+   * Security Benefit: Ensures comprehensive security header coverage
+   * Reference: Section 0.5.2 - Helmet.js Security Headers Implementation
+   */
+  test('should include all critical security headers in a single response', async () => {
+    const response = await request(app)
+      .get(TEST_ENDPOINT);
+
+    // Critical security headers that must be present
+    const criticalHeaders = [
+      'content-security-policy',
+      'x-content-type-options',
+      'strict-transport-security',
+      'referrer-policy',
+      'x-dns-prefetch-control',
+      'x-permitted-cross-domain-policies'
+    ];
+
+    // Verify each critical header is present
+    criticalHeaders.forEach(header => {
+      expect(response.headers[header]).toBeDefined();
+    });
+
+    // Verify X-Powered-By is NOT present
+    expect(response.headers['x-powered-by']).toBeUndefined();
+  });
+
+  /**
+   * Test: Security Headers Applied to All Response Types
+   * 
+   * Verifies that security headers are applied consistently
+   * regardless of the response status code.
+   * 
+   * Security Benefit: Ensures security headers on error responses too
+   */
+  test('should apply security headers to error responses', async () => {
+    // Request a non-existent endpoint to trigger 404
+    const response = await request(app)
+      .get('/api/non-existent-endpoint-12345');
+
+    // Even error responses should include security headers
+    expect(response.headers['content-security-policy']).toBeDefined();
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['x-powered-by']).toBeUndefined();
+  });
 });
