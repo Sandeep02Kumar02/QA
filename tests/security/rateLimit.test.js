@@ -79,6 +79,10 @@ const createTestApp = (limiter, options = {}) => {
  * Helper function to extract RateLimit-Remaining value from response headers
  * Handles different header formats (draft-8, combined header)
  * 
+ * Draft-8 format examples:
+ * - ratelimit: "100-in-15min"; r=99; t=900 (r = remaining, t = time until reset)
+ * - ratelimit-remaining: 99
+ * 
  * @param {object} response - Supertest response object
  * @returns {number|null} Remaining request count or null if not found
  */
@@ -88,9 +92,10 @@ const getRateLimitRemaining = (response) => {
     return parseInt(response.headers['ratelimit-remaining'], 10);
   }
   
-  // Combined header format: ratelimit: limit=X, remaining=Y, reset=Z
+  // Combined header format draft-8: "100-in-15min"; r=99; t=900
+  // r = remaining requests
   if (response.headers['ratelimit']) {
-    const match = response.headers['ratelimit'].match(/remaining=(\d+)/);
+    const match = response.headers['ratelimit'].match(/r=(\d+)/);
     if (match) {
       return parseInt(match[1], 10);
     }
@@ -102,6 +107,11 @@ const getRateLimitRemaining = (response) => {
 /**
  * Helper function to extract RateLimit-Limit value from response headers
  * 
+ * Draft-8 format examples:
+ * - ratelimit: "100-in-15min"; r=99; t=900 (quota name contains limit)
+ * - ratelimit-limit: 100
+ * - ratelimit-policy: "100-in-15min"; q=100; w=900 (q = quota/limit)
+ * 
  * @param {object} response - Supertest response object
  * @returns {number|null} Request limit or null if not found
  */
@@ -110,8 +120,17 @@ const getRateLimitLimit = (response) => {
     return parseInt(response.headers['ratelimit-limit'], 10);
   }
   
+  // Try to extract from ratelimit-policy header: q=100 (quota)
+  if (response.headers['ratelimit-policy']) {
+    const match = response.headers['ratelimit-policy'].match(/q=(\d+)/);
+    if (match) {
+      return parseInt(match[1], 10);
+    }
+  }
+  
+  // Try to extract from ratelimit header (quota name like "100-in-15min")
   if (response.headers['ratelimit']) {
-    const match = response.headers['ratelimit'].match(/limit=(\d+)/);
+    const match = response.headers['ratelimit'].match(/"(\d+)-/);
     if (match) {
       return parseInt(match[1], 10);
     }
@@ -123,16 +142,22 @@ const getRateLimitLimit = (response) => {
 /**
  * Helper function to extract RateLimit-Reset value from response headers
  * 
+ * Draft-8 format examples:
+ * - ratelimit: "100-in-15min"; r=99; t=900 (t = time until reset in seconds)
+ * - ratelimit-reset: 900
+ * 
  * @param {object} response - Supertest response object
- * @returns {number|null} Reset timestamp or null if not found
+ * @returns {number|null} Reset timestamp/seconds or null if not found
  */
 const getRateLimitReset = (response) => {
   if (response.headers['ratelimit-reset'] !== undefined) {
     return parseInt(response.headers['ratelimit-reset'], 10);
   }
   
+  // Combined header format draft-8: "100-in-15min"; r=99; t=900
+  // t = time until reset in seconds
   if (response.headers['ratelimit']) {
-    const match = response.headers['ratelimit'].match(/reset=(\d+)/);
+    const match = response.headers['ratelimit'].match(/t=(\d+)/);
     if (match) {
       return parseInt(match[1], 10);
     }
@@ -202,9 +227,11 @@ describe('Rate Limiting Security Tests', () => {
       }
       
       // All requests should succeed with 200 status
+      // Note: /api/health returns { status: 'healthy', timestamp: ... } format
       responses.forEach((response, index) => {
         expect(response.status).toBe(200);
-        expect(response.body.success).toBe(true);
+        // Verify response contains health status
+        expect(response.body.status).toBe('healthy');
       });
       
       // Verify no rate limiting has been applied (remaining should be decreasing)
@@ -224,13 +251,18 @@ describe('Rate Limiting Security Tests', () => {
      * - ratelimit-limit
      * - ratelimit-remaining
      * - ratelimit-reset
+     * 
+     * Note: Using /api endpoint instead of /api/health because /api uses 
+     * generalLimiter while /api/health uses publicLimiter, and we want to
+     * test the main API rate limit headers.
      */
     test('should include RateLimit headers in response', async () => {
       const response = await request(app)
-        .get('/api/health')
+        .get('/api')
         .set('Accept', 'application/json');
       
       expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
       
       // Verify rate limit headers are present (draft-8 standard)
       expect(hasRateLimitHeaders(response)).toBe(true);
@@ -788,11 +820,15 @@ describe('Rate Limiting Security Tests', () => {
     });
     
     /**
-     * Test: Reset header provides valid timestamp
+     * Test: Reset header provides valid time until reset
+     * 
+     * Note: In draft-8 format, the 't' parameter represents seconds until reset
+     * (relative time), not an absolute Unix timestamp.
      */
     test('should provide valid reset timestamp', async () => {
+      const WINDOW_MS = 60000; // 60 seconds
       const limiter = createCustomLimiter({
-        windowMs: 60000,
+        windowMs: WINDOW_MS,
         limit: 10
       });
       
@@ -802,10 +838,10 @@ describe('Rate Limiting Security Tests', () => {
       
       const reset = getRateLimitReset(response);
       if (reset !== null) {
-        // Reset should be in the future (within the window)
-        const now = Math.floor(Date.now() / 1000);
-        expect(reset).toBeGreaterThanOrEqual(now);
-        expect(reset).toBeLessThanOrEqual(now + 60); // Within 60 seconds
+        // Draft-8 format: 't' is seconds until reset (relative time)
+        // It should be a positive number within the window duration
+        expect(reset).toBeGreaterThan(0);
+        expect(reset).toBeLessThanOrEqual(WINDOW_MS / 1000); // Within window seconds
       }
     });
     
