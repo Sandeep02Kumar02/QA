@@ -79,15 +79,21 @@ const validateString = (field, options = {}) => {
   
   if (optional) {
     chain = chain.optional({ values: 'falsy' });
-  } else {
-    chain = chain.notEmpty().withMessage(message || `${field} is required`);
   }
   
+  // First check it's a string, then trim (sanitize whitespace)
   chain = chain
     .isString()
     .withMessage(message || `${field} must be a string`)
-    .trim()
-    .escape();
+    .trim();
+  
+  // Check notEmpty AFTER trim so whitespace-only strings are rejected
+  if (!optional) {
+    chain = chain.notEmpty().withMessage(message || `${field} is required`);
+  }
+  
+  // Escape HTML entities for XSS protection
+  chain = chain.escape();
   
   if (min !== undefined || max !== undefined) {
     const lengthOptions = {};
