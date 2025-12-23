@@ -13,43 +13,118 @@
  * 4. express.urlencoded() - Form data parsing
  * 5. morganMiddleware - HTTP request logging
  * 6. routes - Application route handlers
- * 7. errorMiddleware - Error handling (must be last)
+ * 7. notFoundHandler - 404 error handler
+ * 8. errorMiddleware - Error handling (must be last)
  * 
- * Usage:
- *   const app = require('./app');
- *   app.listen(3000);
- * 
- * @module app
- */
-
-const express = require('express');
-const helmet = require('helmet');
-const compression = require('compression');
-
-const morganMiddleware = require('./middlewares/morgan.middleware');
-const errorMiddleware = require('./middlewares/error.middleware');
-const routes = require('./routes');
-
-/**
- * Create Express application instance
- * This is the main application object that will be configured with
- * middleware and routes, then exported for use by server.js
- */
-const app = express();
-
-/**
- * Security Middleware - Helmet
- * 
- * Sets various HTTP headers to protect against common web vulnerabilities:
+ * Security Features (via Helmet):
  * - Content-Security-Policy
  * - X-Content-Type-Options: nosniff
  * - X-Frame-Options: DENY
  * - X-XSS-Protection
  * - Strict-Transport-Security (in production)
  * 
- * MUST be first in the middleware stack for maximum security coverage
+ * Usage:
+ *   const app = require('./app');
+ *   app.listen(3000);
+ * 
+ * @module app
+ * @see module:routes/index - Route aggregator
+ * @see module:middlewares/morgan.middleware - HTTP request logging
+ * @see module:middlewares/error.middleware - Error handling
+ */
+
+'use strict';
+
+// =============================================================================
+// External Dependencies
+// =============================================================================
+
+/**
+ * Express web application framework
+ * Provides the core Express application instance and built-in middleware
+ */
+const express = require('express');
+
+/**
+ * Helmet security middleware
+ * Sets various HTTP headers to protect against common web vulnerabilities
+ */
+const helmet = require('helmet');
+
+/**
+ * Compression middleware
+ * Enables gzip compression for HTTP responses
+ */
+const compression = require('compression');
+
+// =============================================================================
+// Internal Dependencies
+// =============================================================================
+
+/**
+ * Morgan HTTP request logging middleware
+ * Configured to pipe logs through Winston for unified logging
+ */
+const morganMiddleware = require('./middlewares/morgan.middleware');
+
+/**
+ * Centralized error handling middleware
+ * Catches all errors and returns consistent JSON error responses
+ */
+const errorMiddleware = require('./middlewares/error.middleware');
+
+/**
+ * Route aggregator
+ * Mounts all application routes including Hello World and health check
+ */
+const routes = require('./routes');
+
+// =============================================================================
+// Express Application Initialization
+// =============================================================================
+
+/**
+ * Create Express application instance
+ * 
+ * This is the main application object that will be configured with
+ * middleware and routes, then exported for use by server.js.
+ * 
+ * The Express app exposes the following key methods:
+ * - use() - Register middleware
+ * - get(), post(), put(), delete() - Route handlers
+ * - listen() - Start HTTP server
+ * - set() - Configure app settings
+ * - locals - App-wide local variables
+ * 
+ * @type {express.Application}
+ */
+const app = express();
+
+// =============================================================================
+// Security Middleware Configuration
+// =============================================================================
+
+/**
+ * Helmet Security Middleware
+ * 
+ * Sets various HTTP headers to protect against common web vulnerabilities:
+ * - Content-Security-Policy: Prevents XSS attacks by controlling resource loading
+ * - X-Content-Type-Options: nosniff - Prevents MIME type sniffing
+ * - X-Frame-Options: DENY - Prevents clickjacking attacks
+ * - X-XSS-Protection: Enables browser XSS filtering
+ * - Strict-Transport-Security: Forces HTTPS connections (in production)
+ * - X-Download-Options: Prevents IE from executing downloads in site context
+ * - X-Permitted-Cross-Domain-Policies: Controls Adobe cross-domain policies
+ * 
+ * IMPORTANT: Must be the FIRST middleware in the stack for maximum security
+ * coverage. All subsequent middleware and route responses will include
+ * these security headers.
  */
 app.use(helmet());
+
+// =============================================================================
+// Performance Middleware Configuration
+// =============================================================================
 
 /**
  * Compression Middleware
@@ -57,57 +132,123 @@ app.use(helmet());
  * Enables gzip compression for HTTP responses, reducing bandwidth usage
  * and improving response times for larger payloads. Automatically compresses
  * responses based on the Accept-Encoding header from clients.
+ * 
+ * Compression Benefits:
+ * - Reduces response size by up to 70% for text-based content
+ * - Improves page load times and user experience
+ * - Reduces bandwidth costs for high-traffic applications
+ * 
+ * The middleware automatically:
+ * - Detects if the client supports compression (Accept-Encoding header)
+ * - Compresses responses above the default threshold (~1KB)
+ * - Sets appropriate Content-Encoding header
+ * - Handles streaming responses correctly
  */
 app.use(compression());
 
+// =============================================================================
+// Body Parsing Middleware Configuration
+// =============================================================================
+
 /**
- * Body Parsing Middleware - JSON
+ * JSON Body Parser Middleware
  * 
- * Parses incoming requests with JSON payloads.
- * Sets req.body to the parsed JSON object.
- * Limit set to 10kb to prevent large payload attacks.
+ * Parses incoming requests with JSON payloads and sets req.body to the
+ * parsed JSON object. Essential for API endpoints that receive JSON data.
+ * 
+ * Configuration:
+ * - limit: '10kb' - Maximum request body size to prevent large payload attacks
+ *   (DoS prevention). Adjust based on your API requirements.
+ * 
+ * If parsing fails (invalid JSON), an error is thrown and caught by
+ * the error handling middleware, returning a 400 Bad Request response.
  */
 app.use(express.json({ limit: '10kb' }));
 
 /**
- * Body Parsing Middleware - URL-encoded
+ * URL-Encoded Body Parser Middleware
  * 
- * Parses incoming requests with URL-encoded payloads (form submissions).
- * Sets req.body to the parsed data object.
- * Extended: true allows for rich objects and arrays to be encoded.
+ * Parses incoming requests with URL-encoded payloads (form submissions)
+ * and sets req.body to the parsed data object.
+ * 
+ * Configuration:
+ * - extended: true - Allows for rich objects and arrays to be encoded
+ *   using the qs library (supports nested objects)
+ * - limit: '10kb' - Maximum request body size for DoS prevention
+ * 
+ * This middleware handles traditional HTML form submissions where
+ * Content-Type is 'application/x-www-form-urlencoded'.
  */
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
+// =============================================================================
+// Logging Middleware Configuration
+// =============================================================================
+
 /**
- * Request Logging Middleware - Morgan
+ * Morgan HTTP Request Logging Middleware
  * 
  * Logs HTTP request details including method, URL, status code,
- * response time, and content length. Logs are piped to Winston
- * for unified logging across the application.
+ * response time, and content length. All logs are piped through
+ * Winston for unified logging across the application.
  * 
- * Format varies by environment:
- * - Development: 'dev' format (concise, colored)
+ * Log Format by Environment:
+ * - Development: 'dev' format (concise, colored output)
+ *   Example: GET /api/users 200 15.432 ms - 152
+ * 
  * - Production: 'combined' format (Apache combined log format)
+ *   Includes: remote-addr, date, method, url, http-version, status,
+ *             content-length, referrer, user-agent
+ * 
+ * The middleware skips logging for health check endpoints (/health, /healthz)
+ * to reduce log noise from load balancer health probes.
  */
 app.use(morganMiddleware);
+
+// =============================================================================
+// Application Routes
+// =============================================================================
 
 /**
  * Application Routes
  * 
- * Mounts all application routes from the routes module.
- * Routes are mounted at the root path (/).
+ * Mounts all application routes from the routes module at the root path.
+ * The routes module serves as an aggregator that imports and combines
+ * all individual route modules.
  * 
- * Available endpoints:
- * - GET / - Hello World response
- * - GET /health - Health check endpoint
+ * Available Endpoints:
+ * - GET / - Hello World response: { "message": "Hello World" }
+ *   (Preserved for backward API compatibility per Section 0.8.1)
+ * 
+ * - GET /health - Health check endpoint for load balancers and monitoring
+ *   Returns: { "status": "ok", "timestamp": "2024-..." }
+ * 
+ * Route modules can be extended by adding new route files to src/routes/
+ * and mounting them in routes/index.js.
  */
 app.use('/', routes);
 
+// =============================================================================
+// Error Handling Middleware
+// =============================================================================
+
 /**
- * 404 Handler
+ * 404 Not Found Handler
  * 
- * Catches requests to undefined routes and forwards them to the
- * error handler with a 404 status.
+ * Catches all requests that don't match any defined routes and creates
+ * a 404 error that is passed to the error handler middleware.
+ * 
+ * This middleware must be placed:
+ * - AFTER all route definitions
+ * - BEFORE the error handler middleware
+ * 
+ * The error object includes:
+ * - message: "Not Found - <requested URL>"
+ * - statusCode: 404
+ * 
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ * @param {Function} next - Express next middleware function
  */
 app.use((req, res, next) => {
   const error = new Error(`Not Found - ${req.originalUrl}`);
@@ -116,26 +257,59 @@ app.use((req, res, next) => {
 });
 
 /**
- * Error Handling Middleware
+ * Centralized Error Handler Middleware
  * 
- * Centralized error handler that catches all errors from routes and
- * middleware. Returns consistent JSON error responses.
+ * Catches all errors thrown in routes and middleware, returning
+ * consistent JSON error responses. This middleware MUST be the
+ * LAST middleware in the stack.
  * 
- * MUST be the last middleware in the stack to catch all errors.
+ * Express identifies error-handling middleware by its 4-argument
+ * signature (err, req, res, next). When next(error) is called
+ * anywhere in the application, this handler catches it.
+ * 
+ * Response Format:
+ * {
+ *   "status": "error",
+ *   "statusCode": 500,
+ *   "message": "Error description",
+ *   "stack": "..." // Only in development
+ * }
+ * 
+ * Behavior:
+ * - Development: Includes stack trace for debugging
+ * - Production: Hides stack trace to prevent information leakage
+ * - All errors are logged using Winston for monitoring
  */
 app.use(errorMiddleware);
+
+// =============================================================================
+// Module Export
+// =============================================================================
 
 /**
  * Export the configured Express application
  * 
  * This application instance is fully configured with:
  * - Security headers (helmet)
- * - Response compression (compression)
- * - Body parsing (json, urlencoded)
- * - Request logging (morgan → winston)
+ * - Response compression (gzip)
+ * - Body parsing (JSON and URL-encoded)
+ * - HTTP request logging (Morgan → Winston)
  * - Application routes
- * - Error handling
+ * - 404 handling
+ * - Centralized error handling
  * 
- * Ready to be used by server.js to start the HTTP server.
+ * The exported app exposes Express's standard methods:
+ * - use() - Register middleware or sub-applications
+ * - listen() - Start HTTP server on specified port
+ * - get(), post(), put(), delete() - Define route handlers
+ * - set() - Configure application settings
+ * - locals - Application-wide local variables
+ * 
+ * Ready to be used by server.js to start the HTTP server:
+ *   const app = require('./app');
+ *   const server = app.listen(port, callback);
+ * 
+ * @type {express.Application}
+ * @exports app
  */
 module.exports = app;
