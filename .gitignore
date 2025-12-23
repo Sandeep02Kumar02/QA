@@ -1,0 +1,273 @@
+# =============================================================================
+# Security-Focused .gitignore for Node.js/Express Application
+# =============================================================================
+# This file prevents sensitive files, credentials, certificates, and other
+# security-sensitive artifacts from being committed to version control.
+# =============================================================================
+
+# =============================================================================
+# Environment Files - Contains secrets, API keys, and configuration
+# =============================================================================
+.env
+.env.local
+.env.development
+.env.development.local
+.env.test
+.env.test.local
+.env.production
+.env.production.local
+.env.staging
+.env.staging.local
+.env.*.local
+
+# Legacy environment file patterns
+*.env
+!.env.example
+
+# =============================================================================
+# SSL/TLS Certificates and Private Keys - CRITICAL SECURITY
+# =============================================================================
+# Never commit private keys or certificates to version control
+certificates/*.pem
+certificates/*.key
+certificates/*.crt
+certificates/*.cer
+certificates/*.der
+certificates/*.pfx
+certificates/*.p12
+certificates/*.jks
+certificates/*.keystore
+
+# Certificates in any location
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Certificate Signing Requests
+*.csr
+
+# SSH keys (if accidentally placed in project)
+id_rsa
+id_rsa.pub
+id_dsa
+id_dsa.pub
+id_ecdsa
+id_ecdsa.pub
+id_ed25519
+id_ed25519.pub
+*.ppk
+
+# =============================================================================
+# Dependency Directories
+# =============================================================================
+node_modules/
+jspm_packages/
+bower_components/
+
+# Package manager lock files (optional - uncomment if not using)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# =============================================================================
+# Logs and Debugging Output
+# =============================================================================
+*.log
+logs/
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Runtime logs
+*.pid
+*.seed
+*.pid.lock
+
+# =============================================================================
+# Coverage and Test Output
+# =============================================================================
+coverage/
+.nyc_output/
+*.lcov
+.coverage/
+htmlcov/
+jest-results/
+test-results/
+test-output/
+
+# Jest cache
+.jest/
+jest_html_reporters-attach/
+
+# =============================================================================
+# IDE and Editor Configuration
+# =============================================================================
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# JetBrains IDEs (IntelliJ, WebStorm, etc.)
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
+
+# Vim
+*.swp
+*.swo
+*.swn
+*~
+
+# Emacs
+*~
+\#*\#
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+auto-save-list
+tramp
+
+# =============================================================================
+# Operating System Files
+# =============================================================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# =============================================================================
+# Build Artifacts and Output
+# =============================================================================
+dist/
+build/
+out/
+.output/
+.next/
+.nuxt/
+.cache/
+.parcel-cache/
+.turbo/
+*.tsbuildinfo
+
+# Compiled JavaScript
+lib/
+es/
+esm/
+cjs/
+
+# TypeScript cache
+*.tsbuildinfo
+
+# =============================================================================
+# Runtime and Temporary Files
+# =============================================================================
+tmp/
+temp/
+.tmp/
+.temp/
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# =============================================================================
+# Security Scan and Audit Output
+# =============================================================================
+security-audit.json
+npm-audit.json
+audit-results/
+.snyk/
+snyk-results/
+
+# =============================================================================
+# Miscellaneous
+# =============================================================================
+# Diagnostic reports (https://nodejs.org/api/report.html)
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Optional npm cache directory
+.npm/
+
+# Optional eslint cache
+.eslintcache
+
+# Optional stylelint cache
+.stylelintcache
+
+# Optional REPL history
+.node_repl_history
+
+# Output of 'npm pack'
+*.tgz
+
+# Yarn Integrity file
+.yarn-integrity
+
+# Yarn v2+ files
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+
+# dotenv environment variable files (additional patterns)
+.env.enc
+.env.vault
+
+# Serverless directories
+.serverless/
+
+# FuseBox cache
+.fusebox/
+
+# DynamoDB Local files
+.dynamodb/
+
+# TernJS port file
+.tern-port
+
+# Stores VSCode versions used for testing VSCode extensions
+.vscode-test
+
+# yarn v2
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+
+# =============================================================================
+# Project-Specific Exclusions
+# =============================================================================
+# Add any project-specific patterns below this line

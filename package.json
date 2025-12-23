@@ -1,0 +1,44 @@
+{
+  "name": "secure-express-api",
+  "version": "1.0.0",
+  "description": "A security-hardened Express.js API with comprehensive security middleware including helmet.js, CORS, rate limiting, input validation, and HTTPS/TLS support",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+    "test:security": "NODE_OPTIONS='--experimental-vm-modules' jest tests/security"
+  },
+  "keywords": [
+    "express",
+    "security",
+    "helmet",
+    "cors",
+    "rate-limiting",
+    "input-validation",
+    "https",
+    "tls",
+    "api",
+    "middleware",
+    "express-validator",
+    "express-rate-limit"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.0",
+    "helmet": "^8.1.0",
+    "cors": "^2.8.5",
+    "express-rate-limit": "^8.2.1",
+    "express-validator": "^7.3.1"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0",
+    "nodemon": "^3.1.0"
+  }
+}
