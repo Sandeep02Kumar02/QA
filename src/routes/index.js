@@ -20,12 +20,16 @@
  * - GET /api/health/ready - Readiness probe for container orchestration
  * - GET /api/health/live  - Liveness probe for container orchestration
  * - GET /api/health/info  - Application information
+ * - GET /api/greeting/morning  - Good morning greeting
+ * - GET /api/greeting/afternoon - Good afternoon greeting
+ * - GET /api/greeting/evening  - Good evening greeting
  * 
  * @module routes
  */
 
 import { Router } from 'express';
 import healthRoutes from './health.routes.js';
+import greetingRoutes from './greeting.routes.js';
 import { validateRequest } from '../middleware/validator.js';
 
 /**
@@ -69,7 +73,10 @@ router.get('/', (req, res) => {
       health: '/api/health',
       healthReady: '/api/health/ready',
       healthLive: '/api/health/live',
-      healthInfo: '/api/health/info'
+      healthInfo: '/api/health/info',
+      greetingMorning: '/api/greeting/morning',
+      greetingAfternoon: '/api/greeting/afternoon',
+      greetingEvening: '/api/greeting/evening'
     }
   });
 });
@@ -89,6 +96,21 @@ router.get('/', (req, res) => {
  * @see health.routes.js for individual endpoint implementations
  */
 router.use('/health', healthRoutes);
+
+/**
+ * Mount Greeting Routes
+ * 
+ * Greeting routes are mounted at /greeting path and include:
+ * - GET /api/greeting/morning   - Returns "Good morning" greeting
+ * - GET /api/greeting/afternoon - Returns "Good afternoon" greeting
+ * - GET /api/greeting/evening   - Returns "Good evening" greeting
+ * 
+ * These routes use public rate limiting (30 requests/minute) to allow
+ * frequent access without triggering rate limits.
+ * 
+ * @see greeting.routes.js for individual endpoint implementations
+ */
+router.use('/greeting', greetingRoutes);
 
 /**
  * Route Validation Middleware Usage Guide
