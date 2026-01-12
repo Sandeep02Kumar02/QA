@@ -315,6 +315,40 @@ All API routes are protected by:
 - Rate limiting
 - Input validation (where applicable)
 
+### Greeting Endpoints
+
+| Method | Endpoint | Description | Rate Limit |
+|--------|----------|-------------|------------|
+| GET | `/api/greeting/morning` | Returns "Good morning" message | Public (30 req/min) |
+| GET | `/api/greeting/afternoon` | Returns "Good afternoon" message | Public (30 req/min) |
+| GET | `/api/greeting/evening` | Returns "Good evening" message | Public (30 req/min) |
+
+**Example Requests:**
+
+```bash
+# Morning greeting
+curl http://localhost:3000/api/greeting/morning
+
+# Afternoon greeting
+curl http://localhost:3000/api/greeting/afternoon
+
+# Evening greeting
+curl http://localhost:3000/api/greeting/evening
+```
+
+**Response Format:**
+```json
+{
+  "message": "Good morning",
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+The `message` field will contain the appropriate greeting based on the endpoint called:
+- `/api/greeting/morning` → `"Good morning"`
+- `/api/greeting/afternoon` → `"Good afternoon"`
+- `/api/greeting/evening` → `"Good evening"`
+
 ## Security Headers
 
 ### Helmet.js Configuration
