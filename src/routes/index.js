@@ -59,7 +59,10 @@ const router = Router();
  *     "health": "/api/health",
  *     "healthReady": "/api/health/ready",
  *     "healthLive": "/api/health/live",
- *     "healthInfo": "/api/health/info"
+ *     "healthInfo": "/api/health/info",
+ *     "greetingMorning": "/api/greeting/morning",
+ *     "greetingAfternoon": "/api/greeting/afternoon",
+ *     "greetingEvening": "/api/greeting/evening"
  *   }
  * }
  */
