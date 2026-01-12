@@ -4,1246 +4,748 @@
 
 ## 0.1 Intent Clarification
 
-### 0.1.1 Core Security Objective
+### 0.1.1 Core Feature Objective
 
-Based on the security concern described, the Blitzy platform understands that the security enhancements required are:
+Based on the prompt, the Blitzy platform understands that the new feature requirement is to:
 
-**Primary Security Directive**: Implement comprehensive security hardening for a Node.js/Express application by adding industry-standard security middleware, input validation, rate limiting, and HTTPS support.
+- **Add Express.js integration to an existing Node.js project**: The user requested adding ExpressJS to the project. Upon repository analysis, Express.js (`express@^4.21.0`, currently installed as `4.22.1`) is **already integrated** into this security-hardened Node.js API project.
 
-**Vulnerability Category**: Configuration Weakness / Missing Security Controls  
-**Severity Level**: High (based on the breadth of missing security features in production environments)
+- **Create greeting endpoints returning time-based messages**: The user explicitly requested endpoints that return:
+  - "Good morning"
+  - "Good afternoon"  
+  - "Good evening"
 
-| Security Requirement | Technical Interpretation | Priority |
-|---------------------|-------------------------|----------|
-| Security Headers | Implement HTTP security headers using helmet.js middleware | Critical |
-| Input Validation | Add server-side request validation to prevent injection attacks | Critical |
-| Rate Limiting | Protect endpoints from brute force and DoS attacks | High |
-| HTTPS Support | Enable TLS/SSL encryption for data in transit | Critical |
-| Dependency Updates | Update npm packages to eliminate known vulnerabilities | High |
-| CORS Configuration | Implement proper Cross-Origin Resource Sharing policies | High |
+**Implicit Requirements Detected:**
 
-**Implicit Security Needs Identified**:
-- Backward compatibility with existing API consumers during security enhancement
-- Zero-downtime deployment capability for security patches
-- Preservation of existing functionality while adding security layers
-- Security-first middleware ordering in Express pipeline
-- Environment-specific security configurations (development vs. production)
+- The new greeting endpoints must follow the existing security middleware stack (rate limiting, CORS, helmet security headers)
+- Endpoints should conform to the established routing patterns (mounted under `/api` prefix)
+- New routes should maintain consistency with existing code conventions (ES Modules, JSDoc documentation)
+- Test coverage should be provided for the new endpoints
+- The greeting functionality should be implemented as a new dedicated routes module following the existing pattern (`health.routes.js` pattern)
+
+**Feature Dependencies and Prerequisites:**
+
+| Dependency | Status | Version |
+|------------|--------|---------|
+| Express.js | Already Installed | 4.22.1 |
+| Node.js Runtime | Verified | >=20.0.0 |
+| Security Middleware | Active | helmet, cors, express-rate-limit |
 
 ### 0.1.2 Special Instructions and Constraints
 
-**User Directives Captured**:
-- Implement security headers using helmet.js specifically
-- Add proper CORS policies (configurable for specific origins)
-- Include rate limiting functionality
-- Enable HTTPS support
-- Update dependencies to secure versions
+**User Directives:**
+- Integrate with the existing Express.js application architecture
+- Maintain the security-hardened configuration already in place
+- Follow the established routing conventions
 
-**Security Requirements**:
-- Follow OWASP security guidelines for Node.js applications
-- Implement defense-in-depth security architecture
-- Maintain RESTful API compatibility
-- Enable secure default configurations
+**Architectural Requirements:**
+- Use the existing Router pattern from `express`
+- Mount new routes through the main route aggregator (`src/routes/index.js`)
+- Apply appropriate rate limiting middleware for public endpoints
 
-**Change Scope Preference**: Standard (comprehensive security implementation across all endpoints)
+**User Example (Preserved Exactly):**
+> "this is a tutorial of node js server hosting one endpoint that returns the response "Hello world". Could you add expressjs into the project and add another endpoint that return the response of "Good evening"? please write the code for return response good morning, good afternoon and good evening"
 
 ### 0.1.3 Technical Interpretation
 
-This security enhancement translates to the following technical fix strategy:
+These feature requirements translate to the following technical implementation strategy:
 
-| Security Goal | Technical Implementation | Affected Components |
-|--------------|-------------------------|-------------------|
-| Security Headers | Integrate helmet.js middleware with Express application | index.js, app.js, middleware/* |
-| Input Validation | Add express-validator middleware for request sanitization | routes/*, controllers/* |
-| Rate Limiting | Implement express-rate-limit for API protection | index.js, middleware/* |
-| HTTPS Support | Configure Node.js https module with TLS certificates | index.js, server.js, config/* |
-| CORS Policies | Add cors middleware with origin whitelist configuration | index.js, config/* |
-| Dependency Updates | Update package.json with security-patched versions | package.json, package-lock.json |
+- **To implement the greeting feature**, we will **create** a new route module `src/routes/greeting.routes.js` that defines three GET endpoints:
+  - `GET /api/greeting/morning` → Returns `{ "message": "Good morning" }`
+  - `GET /api/greeting/afternoon` → Returns `{ "message": "Good afternoon" }`
+  - `GET /api/greeting/evening` → Returns `{ "message": "Good evening" }`
 
-**User Understanding Level**: Explicit security enhancement request with specific technology choices (helmet.js, CORS middleware, rate limiting)
+- **To integrate with existing application**, we will **modify** `src/routes/index.js` to:
+  - Import the new greeting routes module
+  - Mount greeting routes at the `/greeting` path
 
-To achieve secure HTTP headers, we will integrate helmet.js middleware that sets Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Strict-Transport-Security, and other protective headers.
+- **To ensure quality**, we will **create** test file `tests/greeting.test.js` to verify:
+  - Endpoint response status codes
+  - Response body content accuracy
+  - Security headers presence
 
-To implement input validation, we will add express-validator to sanitize and validate all incoming request data, preventing SQL injection, XSS, and other injection attacks.
+- **To maintain documentation**, we will **modify** `README.md` to:
+  - Document the new greeting endpoints in the API Endpoints section
+  - Add example curl commands for testing the new endpoints
 
-To protect against brute force attacks, we will implement express-rate-limit with configurable window and limit parameters for different endpoint types.
+## 0.2 Repository Scope Discovery
 
-To enable encrypted communication, we will configure HTTPS using Node.js's built-in https module with TLS 1.2+ certificate support.
+### 0.2.1 Comprehensive File Analysis
 
-## 0.2 Vulnerability Research and Analysis
+**Repository Structure Overview:**
 
-### 0.2.1 Initial Assessment
+The repository is a production-ready, security-hardened Node.js Express.js API implemented as an ES Module package with strong emphasis on HTTPS/TLS, CORS allowlisting, rate limiting, security headers, and request validation.
 
-**Security-Related Information Extracted**:
+**Existing Files to Modify:**
 
-| Category | Identified Items |
-|----------|-----------------|
-| CVE Numbers | Not specified - proactive security hardening |
-| Vulnerability Names | Missing security headers, No input validation, No rate limiting, No HTTPS |
-| Affected Packages | Express core (requires security middleware), missing security dependencies |
-| Symptoms Described | Application lacks security controls for production deployment |
-| Security Advisories | General Node.js security best practices (OWASP Node.js Guidelines) |
+| File Path | Purpose | Modification Required |
+|-----------|---------|----------------------|
+| `src/routes/index.js` | Main route aggregator | Add import and mount for greeting routes |
+| `README.md` | Project documentation | Document new greeting endpoints |
 
-### 0.2.2 Required Web Research Findings
+**Configuration Files (No Modification Needed):**
 
-**Helmet.js Security Research**:
-- Helmet.js version 8.1.0 is the current stable release on npm
-- Provides 15 security middleware functions bundled into one package
-- Default configuration sets: Content-Security-Policy, X-Frame-Options (SAMEORIGIN), X-Content-Type-Options (nosniff), Strict-Transport-Security, Referrer-Policy (no-referrer)
-- Removes X-Powered-By header to reduce fingerprinting
-- Disables legacy X-XSS-Protection header (set to 0) as modern browsers have deprecated this feature
+| File Path | Purpose | Status |
+|-----------|---------|--------|
+| `package.json` | NPM manifest | No changes - Express already present |
+| `package-lock.json` | Dependency lock file | No changes |
+| `.env.example` | Environment template | No changes |
+| `jest.config.js` | Test configuration | No changes |
+| `src/config/cors.config.js` | CORS configuration | No changes |
+| `src/config/helmet.config.js` | Security headers | No changes |
+| `src/config/rateLimit.config.js` | Rate limiting presets | No changes |
+| `src/config/ssl.config.js` | TLS configuration | No changes |
 
-**CORS Middleware Research**:
-- cors package version 2.8.5 is widely used for Express.js CORS handling
-- Supports origin whitelisting via strings, arrays, RegExp, or dynamic functions
-- Handles preflight OPTIONS requests automatically when used as application-level middleware
-- Configurable methods, headers, credentials, and maxAge options
+**Middleware Files (No Modification Needed):**
 
-**Express-Rate-Limit Research**:
-- express-rate-limit version 8.2.1 is the current release
-- Implements IP-based rate limiting with configurable windows (windowMs) and limits
-- Supports draft-8 RateLimit headers for client feedback
-- Built-in memory store with optional Redis/Memcached backends for distributed systems
-- Returns HTTP 429 "Too Many Requests" when limit exceeded
+| File Path | Purpose | Reuse Pattern |
+|-----------|---------|---------------|
+| `src/middleware/rateLimiter.js` | Rate limiting middleware | Import `publicLimiter` |
+| `src/middleware/errorHandler.js` | Error handling | Inherits from parent |
+| `src/middleware/validator.js` | Input validation | Available if needed |
 
-**Express-Validator Research**:
-- express-validator version 7.3.1 provides comprehensive input validation
-- Wraps validator.js library with Express middleware integration
-- Supports validation chains, schema validation, and custom validators
-- Includes sanitization functions for XSS prevention (escape, trim, normalizeEmail)
-- Requires Node.js 14+ and works with Express.js 4.x
+**Test Files (Pattern Reference):**
 
-### 0.2.3 Vulnerability Classification
+| File Path | Purpose |
+|-----------|---------|
+| `tests/security/cors.test.js` | CORS policy tests - pattern reference |
+| `tests/security/headers.test.js` | Security headers tests - pattern reference |
+| `tests/security/rateLimit.test.js` | Rate limiting tests - pattern reference |
+| `tests/security/validation.test.js` | Validation tests - pattern reference |
 
-| Attribute | Classification |
-|-----------|---------------|
-| Vulnerability Type | Missing Security Controls (CWE-693) |
-| Attack Vector | Network |
-| Exploitability | Medium to High (varies by missing control) |
-| Impact | Confidentiality, Integrity, Availability |
-| Root Cause | Application not configured with security middleware or HTTPS |
+### 0.2.2 Integration Point Discovery
 
-**Specific Vulnerability Patterns Addressed**:
+**API Endpoint Integration:**
+- Main router mounted at `/api` in `src/index.js`
+- Health routes mounted at `/api/health` via `src/routes/index.js`
+- New greeting routes will mount at `/api/greeting`
 
-| Missing Control | Attack Enabled | Mitigation |
-|----------------|----------------|------------|
-| No CSP Header | XSS, code injection | helmet.contentSecurityPolicy() |
-| No X-Frame-Options | Clickjacking | helmet.frameguard() |
-| No Rate Limiting | DoS, brute force | express-rate-limit middleware |
-| No Input Validation | SQL injection, XSS, command injection | express-validator |
-| No HTTPS | Man-in-the-middle, data interception | Node.js https module |
-| Permissive CORS | Unauthorized API access | cors middleware with origin whitelist |
+**Middleware Chain (Automatically Applied):**
+```
+Request → generalLimiter → cors → helmet → express.json → Routes → errorHandler
+```
+
+**Service Integration:**
+- Routes export from `src/routes/index.js` connects to `src/index.js`
+- Rate limiter imports available from `src/middleware/rateLimiter.js`
+
+### 0.2.3 New File Requirements
+
+**New Source Files to Create:**
+
+| File Path | Purpose | Description |
+|-----------|---------|-------------|
+| `src/routes/greeting.routes.js` | Greeting endpoints | Define GET routes for morning, afternoon, evening greetings |
+
+**New Test Files to Create:**
+
+| File Path | Purpose | Description |
+|-----------|---------|-------------|
+| `tests/greeting.test.js` | Greeting tests | Test endpoint responses and security headers |
 
 ### 0.2.4 Web Search Research Conducted
 
-**Official Security Advisories Reviewed**:
-- npm helmet package documentation (helmetjs.github.io)
-- Express.js security best practices (expressjs.com)
-- OWASP Node.js Security Cheat Sheet
-- Mozilla Server Side TLS Guidelines
+No external web search was required for this feature implementation. The existing codebase provides complete patterns for:
+- Express.js route module creation (`health.routes.js` pattern)
+- Rate limiter application
+- Jest/Supertest testing approach
+- JSDoc documentation conventions
 
-**Recommended Mitigation Strategies**:
-- Layer security middleware in correct order (rate limiting → CORS → security headers → body parsing → validation)
-- Use environment variables for security configuration (CORS origins, rate limits)
-- Implement HTTPS with TLS 1.2+ minimum version
-- Enable HSTS for HTTPS enforcement
-- Sanitize all user inputs before processing
+## 0.3 Dependency Inventory
 
-**Alternative Solutions Considered**:
-| Alternative | Trade-offs | Decision |
-|------------|-----------|----------|
-| Native HTTP headers (no helmet) | More control but error-prone, requires manual maintenance | Use helmet.js |
-| Custom rate limiter | Full control but requires significant development | Use express-rate-limit |
-| Manual CORS headers | Flexible but complex to maintain | Use cors package |
-| Joi for validation | More schema-focused | Use express-validator for middleware integration |
+### 0.3.1 Private and Public Packages
 
-## 0.3 Security Scope Analysis
+**Existing Runtime Dependencies (No Changes Required):**
 
-### 0.3.1 Affected Component Discovery
+| Registry | Package Name | Version | Purpose |
+|----------|--------------|---------|---------|
+| npm public | express | ^4.21.0 (installed: 4.22.1) | Web framework for Node.js - **Already Installed** |
+| npm public | helmet | ^8.1.0 | HTTP security headers middleware |
+| npm public | cors | ^2.8.5 | Cross-Origin Resource Sharing middleware |
+| npm public | express-rate-limit | ^8.2.1 | Rate limiting middleware |
+| npm public | express-validator | ^7.3.1 | Input validation middleware |
 
-**Repository Analysis Results**:
-The current repository state is minimal, containing only a README.md file. This represents a greenfield security implementation where all security infrastructure must be created from scratch.
+**Existing Development Dependencies (No Changes Required):**
 
-**Search Patterns Employed**:
+| Registry | Package Name | Version | Purpose |
+|----------|--------------|---------|---------|
+| npm public | jest | ^29.7.0 | Testing framework |
+| npm public | supertest | ^7.0.0 (installed: 7.1.4) | HTTP assertions for testing |
+| npm public | nodemon | ^3.1.0 (installed: 3.1.11) | Development auto-reload |
 
-| Pattern | Purpose | Current State |
-|---------|---------|--------------|
-| `package.json` | Dependency manifest | Does not exist - must be created |
-| `index.js`, `app.js`, `server.js` | Application entry point | Does not exist - must be created |
-| `src/**/*.js` | Source files | No source directory exists |
-| `config/**/*` | Configuration files | Does not exist - must be created |
-| `middleware/**/*.js` | Custom middleware | Does not exist - must be created |
-| `routes/**/*.js` | Route handlers | Does not exist - must be created |
-| `*.env*` | Environment configuration | Does not exist - must be created |
+**Node.js Runtime Requirement:**
 
-**Component Discovery Summary**: All security components must be implemented as new additions. The application requires foundational Express setup alongside security middleware integration.
+| Requirement | Specification | Verification |
+|-------------|---------------|--------------|
+| Node.js | >=20.0.0 | Verified: v20.19.6 installed |
+| npm | >=10.x | Verified: v11.1.0 installed |
 
-### 0.3.2 Root Cause Identification
+### 0.3.2 Dependency Updates
 
-**Current State Analysis**:
-Based on the technical specification and repository analysis, the application is currently a non-production test artifact with the following characteristics:
+**No New Dependencies Required**
 
-| Characteristic | Previous State | Required State |
-|---------------|----------------|----------------|
-| External Dependencies | Zero (built-in modules only) | Multiple npm security packages |
-| Security Headers | Not implemented | Full helmet.js configuration |
-| Input Validation | Not implemented | express-validator integration |
-| Rate Limiting | Not implemented | express-rate-limit protection |
-| HTTPS Support | Not implemented | TLS/SSL certificate support |
-| CORS Policy | Not implemented | Configured origin whitelist |
+The greeting feature can be implemented using only the existing packages. Express.js, which was specifically mentioned by the user, is already fully integrated into the project.
 
-**Root Cause**: The application was designed as a minimal HTTP server demonstration without production security requirements. The transition to a production-ready application requires comprehensive security middleware implementation.
+**Import Updates Required:**
 
-### 0.3.3 Trace Vulnerability Propagation
+Files requiring import additions:
 
-**Direct Implementation Locations**:
-
-| Security Feature | Implementation Location |
-|-----------------|------------------------|
-| Helmet.js middleware | src/index.js (main application file) |
-| CORS configuration | src/index.js, src/config/cors.config.js |
-| Rate limiting | src/middleware/rateLimiter.js, src/index.js |
-| Input validation | src/middleware/validator.js, src/routes/*.js |
-| HTTPS configuration | src/index.js, src/config/ssl.config.js |
-
-**Configuration Dependencies**:
-
-| Setting | File Location | Purpose |
-|---------|--------------|---------|
-| CORS_ALLOWED_ORIGINS | .env, src/config/cors.config.js | Whitelist permitted origins |
-| RATE_LIMIT_WINDOW_MS | .env, src/config/rateLimit.config.js | Time window for rate limiting |
-| RATE_LIMIT_MAX | .env | Maximum requests per window |
-| SSL_KEY_PATH | .env, src/config/ssl.config.js | Path to private key file |
-| SSL_CERT_PATH | .env, src/config/ssl.config.js | Path to certificate file |
-| NODE_ENV | .env | Environment determination |
-
-### 0.3.4 Current State Assessment
-
-**Architectural Transition Required**:
-
-The technical specification indicated previous constraints (C-001: Zero external dependencies, C-003: No authentication) that must be superseded by this security enhancement directive. The user's explicit request for helmet.js, CORS middleware, and rate limiting directly countermands the zero-dependency constraint.
-
-| Previous Constraint | New Requirement | Resolution |
-|--------------------|-----------------|------------|
-| C-001: Zero external npm dependencies | Add helmet, cors, express-rate-limit, express-validator | User directive supersedes |
-| C-003: No authentication/authorization | Implement security middleware | Security enhancement priority |
-| Minimal HTTP server | Full Express application | Architecture upgrade required |
-
-**Scope of Exposure**:
-- All HTTP endpoints (public-facing)
-- All API routes requiring input processing
-- All client-server communication channels
-
-**Files Requiring Security Enhancement**:
-
-| File Type | Pattern | Security Impact |
-|-----------|---------|----------------|
-| Application Entry | src/index.js | All middleware integration |
-| Configuration | src/config/*.js | Security settings management |
-| Middleware | src/middleware/*.js | Custom security logic |
-| Routes | src/routes/*.js | Input validation per endpoint |
-| Environment | .env, .env.example | Secrets and configuration |
-| Package Manifest | package.json | Dependency specifications |
-| Package Lock | package-lock.json | Exact version locking |
-
-## 0.4 Version Compatibility Research
-
-### 0.4.1 Secure Version Identification
-
-**Security Package Version Matrix**:
-
-| Package | Recommended Version | Min Node.js | Security Features |
-|---------|-------------------|-------------|-------------------|
-| express | ^4.21.0 | 18.x | Latest security patches |
-| helmet | ^8.1.0 | 18.x | All 15 security middleware |
-| cors | ^2.8.5 | Any | CORS middleware with all options |
-| express-rate-limit | ^8.2.1 | 18.x | Draft-8 RateLimit headers |
-| express-validator | ^7.3.1 | 14+ | Schema validation, sanitization |
-
-**Version Selection Rationale**:
-- **express@4.21.0**: Latest stable version with security fixes and Node.js 18+ optimization
-- **helmet@8.1.0**: Current stable release supporting all modern security headers
-- **cors@2.8.5**: Mature, widely-used package with comprehensive CORS support
-- **express-rate-limit@8.2.1**: Latest version with modern RateLimit header standards
-- **express-validator@7.3.1**: Current release with Node.js 14+ requirement
-
-### 0.4.2 Compatibility Verification
-
-**Node.js Compatibility Matrix**:
-
-| Package | Node 18.x | Node 20.x | Node 22.x |
-|---------|-----------|-----------|-----------|
-| express@4.21.0 | ✓ | ✓ | ✓ |
-| helmet@8.1.0 | ✓ | ✓ | ✓ |
-| cors@2.8.5 | ✓ | ✓ | ✓ |
-| express-rate-limit@8.2.1 | ✓ | ✓ | ✓ |
-| express-validator@7.3.1 | ✓ | ✓ | ✓ |
-
-**Recommended Node.js Version**: Node.js 20.x LTS (Long Term Support)
-- Active LTS with security maintenance until April 2026
-- Full ES Module support
-- Native fetch API support
-- Enhanced security features
-
-**Inter-Package Compatibility**:
-
-| Combination | Compatibility | Notes |
-|-------------|---------------|-------|
-| express + helmet | ✓ Full | Helmet designed specifically for Express |
-| express + cors | ✓ Full | cors is Express/Connect middleware |
-| express + express-rate-limit | ✓ Full | Requires Express 4.x or 5.x |
-| express + express-validator | ✓ Full | Built as Express middleware |
-| helmet + cors | ✓ Full | Independent middleware, order-sensitive |
-
-### 0.4.3 Version Conflict Resolution
-
-**No Version Conflicts Identified**. All recommended packages are designed to work together within the Express ecosystem.
-
-**Dependency Tree Analysis**:
-
-```
-express@4.21.0
-├── helmet@8.1.0 (0 dependencies)
-├── cors@2.8.5 (2 dependencies)
-│   ├── object-assign@4.1.1
-│   └── vary@1.1.2
-├── express-rate-limit@8.2.1 (0 dependencies)
-└── express-validator@7.3.1 (2 dependencies)
-    ├── lodash@4.17.21
-    └── validator@13.12.0
-```
-
-### 0.4.4 Additional Security Dependencies
-
-**Development Dependencies for Security Testing**:
-
-| Package | Version | Purpose |
-|---------|---------|---------|
-| supertest | ^7.0.0 | HTTP assertions for security tests |
-| jest | ^29.7.0 | Testing framework |
-
-**Optional Production Enhancements**:
-
-| Package | Version | Purpose | When to Add |
-|---------|---------|---------|-------------|
-| rate-limit-redis | ^4.2.0 | Distributed rate limiting | Multi-server deployment |
-| dotenv | ^16.4.5 | Environment configuration | If not using built-in Node.js --env-file |
-
-### 0.4.5 TLS/SSL Configuration Requirements
-
-**HTTPS Implementation Requirements**:
-
-| Component | Specification | Notes |
-|-----------|--------------|-------|
-| TLS Version | TLS 1.2 minimum, TLS 1.3 preferred | Disabled SSLv3, TLS 1.0, TLS 1.1 |
-| Cipher Suites | Modern Mozilla intermediate profile | AES-256-GCM, CHACHA20-POLY1305 |
-| Certificate | X.509 with 2048-bit RSA or ECDSA P-256 | Let's Encrypt or commercial CA |
-| Key Type | RSA 2048-bit or ECDSA P-256 | ECDSA preferred for performance |
-
-**Node.js Built-in HTTPS Module**: No external TLS packages required; Node.js provides native `https` and `tls` modules with full TLS 1.3 support.
-
-## 0.5 Security Fix Design
-
-### 0.5.1 Minimal Fix Strategy
-
-**Security Implementation Principle**: Implement comprehensive security controls using established npm packages with sensible defaults while maintaining configuration flexibility for production customization.
-
-**Fix Approach**: Full security middleware integration with Express application
-
-**Security Middleware Stack Design**:
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                   Incoming Request                       │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│              1. Rate Limiting (express-rate-limit)       │
-│              - IP-based request throttling               │
-│              - Returns 429 if exceeded                   │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│              2. CORS Middleware (cors)                   │
-│              - Origin validation                         │
-│              - Preflight handling                        │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│              3. Security Headers (helmet)                │
-│              - CSP, X-Frame-Options, HSTS, etc.          │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│              4. Body Parsing (express.json)              │
-│              - JSON request body parsing                 │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│              5. Input Validation (express-validator)     │
-│              - Per-route validation chains               │
-│              - Sanitization                              │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│              6. Route Handlers                           │
-│              - Business logic execution                  │
-└─────────────────────────────────────────────────────────┘
-```
-
-### 0.5.2 Helmet.js Configuration
-
-**Security Headers Implementation**:
-
-| Header | Configuration | Security Benefit |
-|--------|--------------|-----------------|
-| Content-Security-Policy | defaultSrc: ['self'] | Prevents XSS, code injection |
-| X-Frame-Options | SAMEORIGIN | Prevents clickjacking |
-| X-Content-Type-Options | nosniff | Prevents MIME-type sniffing |
-| Strict-Transport-Security | maxAge: 31536000, includeSubDomains | Forces HTTPS |
-| Referrer-Policy | no-referrer | Prevents referrer leakage |
-| X-Powered-By | Removed | Reduces fingerprinting |
-| X-XSS-Protection | Disabled (0) | Modern best practice |
-
-**Helmet Configuration Pattern**:
-```javascript
-helmet({
-  contentSecurityPolicy: { directives: { defaultSrc: ["'self'"] } },
-  strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true }
-})
-```
-
-### 0.5.3 CORS Configuration Design
-
-**CORS Policy Implementation**:
-
-| Setting | Configuration | Rationale |
-|---------|--------------|-----------|
-| origin | Environment-configurable whitelist | Restrict to known clients |
-| methods | ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] | Standard REST methods |
-| allowedHeaders | ['Content-Type', 'Authorization'] | Required headers only |
-| credentials | true | Support authenticated requests |
-| maxAge | 86400 | Cache preflight for 24 hours |
-
-### 0.5.4 Rate Limiting Configuration
-
-**Rate Limit Strategy**:
-
-| Endpoint Type | Window | Max Requests | Rationale |
-|--------------|--------|--------------|-----------|
-| General API | 15 minutes | 100 | Standard protection |
-| Authentication | 15 minutes | 5 | Brute force prevention |
-| Public endpoints | 1 minute | 30 | DoS prevention |
-
-**Rate Limiter Configuration Pattern**:
-```javascript
-rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 100, // 100 requests per window
-  standardHeaders: 'draft-8',
-  legacyHeaders: false
-})
-```
-
-### 0.5.5 Input Validation Strategy
-
-**Validation Implementation Approach**:
-
-| Validation Type | Method | Example Use |
-|----------------|--------|-------------|
-| Type validation | body('field').isString() | Ensure string type |
-| Format validation | body('email').isEmail() | Email format check |
-| Length validation | body('name').isLength({min: 1, max: 100}) | Bounds checking |
-| Sanitization | body('input').escape().trim() | XSS prevention |
-
-### 0.5.6 HTTPS Implementation Design
-
-**TLS Configuration**:
-
-| Parameter | Value | Security Rationale |
-|-----------|-------|-------------------|
-| minVersion | TLSv1.2 | Disable vulnerable protocols |
-| maxVersion | TLSv1.3 | Use latest secure protocol |
-| honorCipherOrder | true | Server cipher preference |
-| ciphers | Mozilla intermediate | Balanced security/compatibility |
-
-**HTTPS Server Pattern**:
-```javascript
-https.createServer({
-  key: fs.readFileSync(process.env.SSL_KEY_PATH),
-  cert: fs.readFileSync(process.env.SSL_CERT_PATH),
-  minVersion: 'TLSv1.2'
-}, app)
-```
-
-### 0.5.7 Security Improvement Validation
-
-**How Fixes Eliminate Vulnerabilities**:
-
-| Vulnerability | Fix Applied | Verification Method |
-|--------------|------------|-------------------|
-| Missing security headers | helmet.js | Response header inspection |
-| XSS vulnerability | CSP + input validation | Penetration testing |
-| Clickjacking | X-Frame-Options | Frame embedding test |
-| Brute force attacks | Rate limiting | Repeated request test |
-| Data interception | HTTPS/TLS | SSL Labs scan |
-| Unauthorized origins | CORS whitelist | Cross-origin request test |
-
-**Rollback Plan**: All security middleware is implemented as Express middleware. Rollback involves removing middleware from the Express stack and reverting package.json dependencies.
-
-## 0.6 File Transformation Mapping
-
-### 0.6.1 File-by-File Security Fix Plan
-
-**Complete File Transformation Inventory**:
-
-| Target File | Transformation | Source/Reference | Security Changes |
-|------------|----------------|------------------|------------------|
-| package.json | CREATE | npm package specs | Add express, helmet, cors, express-rate-limit, express-validator dependencies |
-| package-lock.json | CREATE | npm install | Lock exact dependency versions for reproducibility |
-| src/index.js | CREATE | Express patterns | Main application with security middleware stack |
-| src/config/cors.config.js | CREATE | cors documentation | CORS origin whitelist and options configuration |
-| src/config/rateLimit.config.js | CREATE | express-rate-limit docs | Rate limiting window and limit settings |
-| src/config/helmet.config.js | CREATE | helmet.js documentation | Security header configurations |
-| src/config/ssl.config.js | CREATE | Node.js TLS module | TLS/SSL certificate path and options |
-| src/middleware/rateLimiter.js | CREATE | express-rate-limit | Rate limiting middleware factory |
-| src/middleware/validator.js | CREATE | express-validator | Common validation chains and sanitizers |
-| src/middleware/errorHandler.js | CREATE | Express patterns | Centralized error handling with security considerations |
-| src/routes/index.js | CREATE | Express Router | Route definitions with validation middleware |
-| src/routes/health.routes.js | CREATE | Best practices | Health check endpoint (rate limited differently) |
-| .env.example | CREATE | dotenv patterns | Environment variable template with security configs |
-| .gitignore | CREATE | GitHub templates | Ignore node_modules, .env, certificates |
-| certificates/.gitkeep | CREATE | Directory structure | Placeholder for TLS certificates |
-| tests/security/headers.test.js | CREATE | jest/supertest | Security header verification tests |
-| tests/security/rateLimit.test.js | CREATE | jest/supertest | Rate limiting functionality tests |
-| tests/security/cors.test.js | CREATE | jest/supertest | CORS policy validation tests |
-| tests/security/validation.test.js | CREATE | jest/supertest | Input validation tests |
-| README.md | UPDATE | Existing README | Add security setup documentation |
-
-### 0.6.2 Code Change Specifications
-
-**src/index.js - Main Application Entry Point**:
-- Lines affected: 1-100+ (new file)
-- Security components: helmet, cors, rate limiter, HTTPS server, error handler
-- Security improvement: Central security middleware integration point
-
-**src/config/cors.config.js**:
-- Lines affected: 1-30 (new file)
-- Configuration: Origin whitelist, allowed methods, headers, credentials
-- Security improvement: Restricts cross-origin access to approved domains
-
-**src/config/rateLimit.config.js**:
-- Lines affected: 1-25 (new file)
-- Configuration: Window duration, request limits, custom messages
-- Security improvement: Prevents DoS and brute force attacks
-
-**src/config/helmet.config.js**:
-- Lines affected: 1-40 (new file)
-- Configuration: CSP directives, HSTS settings, frame options
-- Security improvement: Comprehensive HTTP security headers
-
-**src/middleware/rateLimiter.js**:
-- Lines affected: 1-45 (new file)
-- Before state: No rate limiting exists
-- After state: IP-based rate limiting with configurable limits
-- Security improvement: Protection against automated attacks
-
-**src/middleware/validator.js**:
-- Lines affected: 1-60 (new file)
-- Before state: No input validation exists
-- After state: Reusable validation chains for common patterns
-- Security improvement: Prevents injection attacks
-
-### 0.6.3 Configuration Change Specifications
-
-**.env.example Environment Template**:
-
-| Variable | Example Value | Security Purpose |
-|----------|--------------|-----------------|
-| NODE_ENV | production | Enable production security settings |
-| PORT | 3000 | HTTP server port |
-| HTTPS_PORT | 443 | HTTPS server port |
-| SSL_KEY_PATH | ./certificates/key.pem | Private key location |
-| SSL_CERT_PATH | ./certificates/cert.pem | Certificate location |
-| CORS_ALLOWED_ORIGINS | https://example.com,https://app.example.com | Origin whitelist |
-| RATE_LIMIT_WINDOW_MS | 900000 | 15-minute window |
-| RATE_LIMIT_MAX | 100 | Max requests per window |
-| TRUST_PROXY | true | Enable if behind reverse proxy |
-
-### 0.6.4 Directory Structure
-
-**Final Project Structure**:
-
-```
-project-root/
-├── package.json
-├── package-lock.json
-├── .env.example
-├── .gitignore
-├── README.md
-├── certificates/
-│   ├── .gitkeep
-│   ├── key.pem (git-ignored)
-│   └── cert.pem (git-ignored)
-├── src/
-│   ├── index.js
-│   ├── config/
-│   │   ├── cors.config.js
-│   │   ├── rateLimit.config.js
-│   │   ├── helmet.config.js
-│   │   └── ssl.config.js
-│   ├── middleware/
-│   │   ├── rateLimiter.js
-│   │   ├── validator.js
-│   │   └── errorHandler.js
-│   └── routes/
-│       ├── index.js
-│       └── health.routes.js
-└── tests/
-    └── security/
-        ├── headers.test.js
-        ├── rateLimit.test.js
-        ├── cors.test.js
-        └── validation.test.js
-```
-
-### 0.6.5 Transformation Summary
-
-| Transformation Type | Count | Files |
-|--------------------|-------|-------|
-| CREATE | 19 | All new security infrastructure |
-| UPDATE | 1 | README.md |
-| DELETE | 0 | No files removed |
-| REFERENCE | 0 | No reference-only files |
-
-**Total Files Affected**: 20 files across 7 directories
-
-## 0.7 Dependency Inventory
-
-### 0.7.1 Security Package Registry
-
-**Production Dependencies**:
-
-| Registry | Package Name | Current | Target Version | Security Feature | License |
-|----------|--------------|---------|----------------|------------------|---------|
-| npm | express | N/A | ^4.21.0 | Web framework with security fixes | MIT |
-| npm | helmet | N/A | ^8.1.0 | 15 security middleware functions | MIT |
-| npm | cors | N/A | ^2.8.5 | CORS middleware | MIT |
-| npm | express-rate-limit | N/A | ^8.2.1 | Rate limiting protection | MIT |
-| npm | express-validator | N/A | ^7.3.1 | Input validation/sanitization | MIT |
-
-**Development Dependencies**:
-
-| Registry | Package Name | Target Version | Purpose | License |
-|----------|--------------|----------------|---------|---------|
-| npm | jest | ^29.7.0 | Testing framework | MIT |
-| npm | supertest | ^7.0.0 | HTTP testing | MIT |
-| npm | nodemon | ^3.1.0 | Development auto-reload | MIT |
-
-### 0.7.2 Dependency Chain Analysis
-
-**Direct Dependencies (Production)**:
-
-```
-express@4.21.0
-├── accepts@1.3.8
-├── body-parser@1.20.3
-├── content-type@1.0.5
-├── cookie@0.7.1
-├── cookie-signature@1.2.2
-├── encodeurl@2.0.0
-├── escape-html@1.0.3
-├── etag@1.8.1
-├── fresh@0.5.2
-├── http-errors@2.0.0
-├── merge-descriptors@1.0.3
-├── methods@1.1.2
-├── on-finished@2.4.1
-├── parseurl@1.3.3
-├── path-to-regexp@0.1.10
-├── proxy-addr@2.0.7
-├── qs@6.13.0
-├── range-parser@1.2.1
-├── raw-body@2.5.2
-├── safe-buffer@5.2.1
-├── safer-buffer@2.1.2
-├── send@0.19.0
-├── serve-static@1.16.2
-├── setprototypeof@1.2.0
-├── statuses@2.0.1
-├── type-is@1.6.18
-├── utils-merge@1.0.1
-└── vary@1.1.2
-```
-
-**Transitive Dependencies Summary**:
-
-| Package | Direct Deps | Transitive Deps | Total |
-|---------|-------------|-----------------|-------|
-| express | 28 | ~15 | ~43 |
-| helmet | 0 | 0 | 0 |
-| cors | 2 | 0 | 2 |
-| express-rate-limit | 0 | 0 | 0 |
-| express-validator | 2 | ~5 | ~7 |
-
-### 0.7.3 Import and Reference Updates
-
-**New Import Statements Required**:
-
-| File | Import Statement | Package |
+| File | Import Addition | Purpose |
 |------|-----------------|---------|
-| src/index.js | `import express from 'express'` | express |
-| src/index.js | `import helmet from 'helmet'` | helmet |
-| src/index.js | `import cors from 'cors'` | cors |
-| src/index.js | `import https from 'node:https'` | Node.js built-in |
-| src/index.js | `import fs from 'node:fs'` | Node.js built-in |
-| src/middleware/rateLimiter.js | `import { rateLimit } from 'express-rate-limit'` | express-rate-limit |
-| src/middleware/validator.js | `import { body, validationResult } from 'express-validator'` | express-validator |
+| `src/routes/index.js` | `import greetingRoutes from './greeting.routes.js';` | Import new greeting routes module |
 
-### 0.7.4 Package.json Specification
+**New File Imports (greeting.routes.js):**
 
-**Complete package.json Structure**:
+```javascript
+import { Router } from 'express';
+import { publicLimiter } from '../middleware/rateLimiter.js';
+```
 
-```json
+### 0.3.3 External Reference Updates
+
+**No Configuration Changes Required:**
+
+- `package.json` - No new dependencies needed
+- `.env.example` - No new environment variables needed
+- `.github/workflows/*` - No CI/CD changes needed (if applicable)
+
+**Documentation Updates:**
+
+| File | Section to Update | Change Description |
+|------|-------------------|-------------------|
+| `README.md` | API Endpoints | Add greeting endpoints documentation |
+
+## 0.4 Integration Analysis
+
+### 0.4.1 Existing Code Touchpoints
+
+**Direct Modifications Required:**
+
+| File | Location | Change Description |
+|------|----------|-------------------|
+| `src/routes/index.js` | Line ~28-30 (imports section) | Add import statement for greeting routes |
+| `src/routes/index.js` | Line ~90-92 (after health routes mount) | Mount greeting routes at `/greeting` path |
+| `src/routes/index.js` | Line ~62-75 (endpoint discovery) | Update endpoints object to include greeting routes |
+
+**Route Registration Pattern (from existing codebase):**
+
+The existing pattern at `src/routes/index.js` line 91:
+```javascript
+router.use('/health', healthRoutes);
+```
+
+New greeting routes will follow the same pattern:
+```javascript
+router.use('/greeting', greetingRoutes);
+```
+
+### 0.4.2 Middleware Integration
+
+**Automatic Middleware Application:**
+
+The greeting endpoints will automatically inherit the security middleware stack defined in `src/index.js`:
+
+| Order | Middleware | Source | Applied Automatically |
+|-------|------------|--------|----------------------|
+| 1 | Rate Limiting | `generalLimiter` | ✓ Yes |
+| 2 | CORS | `cors(corsOptions)` | ✓ Yes |
+| 3 | Security Headers | `helmet(helmetConfig)` | ✓ Yes |
+| 4 | JSON Parsing | `express.json()` | ✓ Yes |
+| 5 | URL Encoding | `express.urlencoded()` | ✓ Yes |
+| 6 | Error Handling | `errorHandler` | ✓ Yes |
+
+**Route-Level Rate Limiting:**
+
+Following the pattern from `health.routes.js`, the greeting routes will apply `publicLimiter` for monitoring-friendly rate limits (more permissive than general API limiting).
+
+### 0.4.3 API Response Format Consistency
+
+**Existing Response Patterns:**
+
+From `src/routes/health.routes.js`:
+```javascript
+res.status(200).json({
+  status: 'healthy',
+  timestamp: new Date().toISOString()
+});
+```
+
+**Greeting Response Design:**
+
+To maintain consistency:
+```javascript
+res.status(200).json({
+  message: 'Good morning',
+  timestamp: new Date().toISOString()
+});
+```
+
+### 0.4.4 Error Handling Integration
+
+The greeting routes will automatically use the centralized error handler from `src/middleware/errorHandler.js` through the middleware chain. No additional error handling configuration is required.
+
+**Error Response Format (inherited):**
+```javascript
 {
-  "name": "secure-express-api",
-  "version": "1.0.0",
-  "type": "module",
-  "engines": {
-    "node": ">=20.0.0"
-  },
-  "scripts": {
-    "start": "node src/index.js",
-    "dev": "nodemon src/index.js",
-    "test": "jest",
-    "test:security": "jest tests/security"
-  },
-  "dependencies": {
-    "express": "^4.21.0",
-    "helmet": "^8.1.0",
-    "cors": "^2.8.5",
-    "express-rate-limit": "^8.2.1",
-    "express-validator": "^7.3.1"
-  },
-  "devDependencies": {
-    "jest": "^29.7.0",
-    "supertest": "^7.0.0",
-    "nodemon": "^3.1.0"
-  }
+  "success": false,
+  "message": "Error description",
+  "timestamp": "ISO timestamp"
 }
 ```
 
-### 0.7.5 Installation Commands
+### 0.4.5 Database/Schema Updates
 
-**Initial Setup**:
+**No database changes required** - The greeting feature is stateless and returns static responses.
 
-```bash
-# Initialize npm project
-npm init -y
+### 0.4.6 Endpoint Discovery Update
 
-#### Install production dependencies
-npm install express@^4.21.0 helmet@^8.1.0 cors@^2.8.5 \
-  express-rate-limit@^8.2.1 express-validator@^7.3.1
+The root API endpoint (`GET /api`) returns an `endpoints` object for API discovery. This should be updated:
 
-#### Install development dependencies
-npm install --save-dev jest@^29.7.0 supertest@^7.0.0 nodemon@^3.1.0
+**Current endpoints object in `src/routes/index.js`:**
+```javascript
+endpoints: {
+  health: '/api/health',
+  healthReady: '/api/health/ready',
+  healthLive: '/api/health/live',
+  healthInfo: '/api/health/info'
+}
 ```
 
-**Security Audit Commands**:
-
-```bash
-# Check for known vulnerabilities
-npm audit
-
-#### Fix automatically where possible
-npm audit fix
-
-#### Generate detailed report
-npm audit --json > security-audit.json
+**Updated endpoints object:**
+```javascript
+endpoints: {
+  health: '/api/health',
+  healthReady: '/api/health/ready',
+  healthLive: '/api/health/live',
+  healthInfo: '/api/health/info',
+  greetingMorning: '/api/greeting/morning',
+  greetingAfternoon: '/api/greeting/afternoon',
+  greetingEvening: '/api/greeting/evening'
+}
 ```
 
-### 0.7.6 Version Lock Strategy
+## 0.5 Technical Implementation
 
-**Lock File Requirements**:
-- package-lock.json must be committed to version control
-- Exact versions locked for all dependencies
-- npm ci should be used in CI/CD pipelines
-- Regular npm audit runs for vulnerability detection
+### 0.5.1 File-by-File Execution Plan
 
-**Dependency Update Policy**:
-| Update Type | Frequency | Automation |
-|------------|-----------|------------|
-| Security patches | Immediate | Dependabot alerts |
-| Minor versions | Monthly | Manual review |
-| Major versions | Quarterly | Full testing required |
+**CRITICAL: Every file listed here MUST be created or modified**
 
-## 0.8 Impact Analysis and Testing Strategy
+**Group 1 - Core Feature Files:**
 
-### 0.8.1 Security Testing Requirements
+| Action | File Path | Implementation Details |
+|--------|-----------|----------------------|
+| CREATE | `src/routes/greeting.routes.js` | Define Express Router with three GET endpoints returning greeting messages |
 
-**Vulnerability Regression Tests**:
+**Group 2 - Integration Files:**
 
-| Test Category | Test Description | Expected Result |
-|--------------|------------------|-----------------|
-| Security Headers | Verify all helmet headers present in response | All 10+ security headers set |
-| CSP Enforcement | Attempt inline script injection | Blocked by CSP |
-| Rate Limiting | Send requests exceeding limit | 429 status after threshold |
-| CORS Validation | Request from non-whitelisted origin | Request blocked |
-| Input Validation | Submit malformed/malicious input | 400 validation error |
-| HTTPS Redirect | HTTP request to HTTPS server | 301/308 redirect |
+| Action | File Path | Implementation Details |
+|--------|-----------|----------------------|
+| MODIFY | `src/routes/index.js` | Import greeting routes module and mount at `/greeting` path |
 
-**Attack Scenarios to Test**:
+**Group 3 - Tests and Documentation:**
 
-| Attack Type | Test Method | Success Criteria |
-|------------|------------|------------------|
-| XSS (Cross-Site Scripting) | Submit `<script>alert('xss')</script>` | Escaped or rejected |
-| Clickjacking | Embed page in iframe | Blocked by X-Frame-Options |
-| MIME Sniffing | Send mismatched content-type | Prevented by X-Content-Type-Options |
-| Brute Force | Rapid repeated requests | Rate limited after threshold |
-| Origin Spoofing | Fake Origin header | CORS rejection |
-| SQL Injection | Submit SQL in input fields | Sanitized/rejected |
+| Action | File Path | Implementation Details |
+|--------|-----------|----------------------|
+| CREATE | `tests/greeting.test.js` | Jest/Supertest tests for greeting endpoints |
+| MODIFY | `README.md` | Add greeting endpoints to API documentation |
 
-### 0.8.2 Security Test Cases
+### 0.5.2 Implementation Approach per File
 
-**tests/security/headers.test.js**:
+**File 1: CREATE `src/routes/greeting.routes.js`**
 
-| Test Case | Description | Assertion |
-|-----------|-------------|-----------|
-| CSP Header Present | Response includes Content-Security-Policy | Header exists with directives |
-| X-Frame-Options | Response includes frame protection | Value is SAMEORIGIN or DENY |
-| X-Content-Type-Options | Response includes MIME protection | Value is nosniff |
-| HSTS Header | HTTPS response includes HSTS | max-age >= 31536000 |
-| No X-Powered-By | Express fingerprint removed | Header absent |
+Purpose: Define the greeting endpoint routes following the established health.routes.js pattern.
 
-**tests/security/rateLimit.test.js**:
+Structure:
+- Import `Router` from `express`
+- Import `publicLimiter` from middleware for rate limiting
+- Create Router instance
+- Apply `publicLimiter` middleware
+- Define three GET endpoints:
+  - `GET /morning` - Returns "Good morning"
+  - `GET /afternoon` - Returns "Good afternoon"
+  - `GET /evening` - Returns "Good evening"
+- Export default router
 
-| Test Case | Description | Assertion |
-|-----------|-------------|-----------|
-| Under Limit | Requests within limit succeed | 200 status codes |
-| At Limit | Request at exact limit succeeds | 200 status code |
-| Over Limit | Request exceeding limit fails | 429 status code |
-| Window Reset | Requests after window reset succeed | 200 status codes |
-| RateLimit Headers | Response includes rate info | RateLimit headers present |
-
-**tests/security/cors.test.js**:
-
-| Test Case | Description | Assertion |
-|-----------|-------------|-----------|
-| Allowed Origin | Request from whitelisted origin | CORS headers present |
-| Blocked Origin | Request from non-whitelisted origin | No CORS headers |
-| Preflight | OPTIONS request handled | 200/204 with CORS headers |
-| Credentials | Credentials header when configured | Access-Control-Allow-Credentials |
-
-**tests/security/validation.test.js**:
-
-| Test Case | Description | Assertion |
-|-----------|-------------|-----------|
-| Valid Input | Well-formed input accepted | 200 status |
-| Missing Required | Required field absent | 400 with error message |
-| Invalid Format | Wrong format submitted | 400 with format error |
-| XSS Attempt | Script tags in input | Sanitized or rejected |
-| SQL Injection | SQL in string fields | Escaped or rejected |
-
-### 0.8.3 Verification Methods
-
-**Automated Security Scanning**:
-
-| Tool | Command | Expected Result |
-|------|---------|-----------------|
-| npm audit | `npm audit` | 0 vulnerabilities |
-| OWASP ZAP | API scan | No high/critical findings |
-| SSL Labs | Online scan | A+ rating |
-| Security Headers | securityheaders.com | A rating |
-
-**Manual Verification Steps**:
-
-1. **Header Verification**: Use browser DevTools Network tab to inspect response headers
-2. **Rate Limit Test**: Use curl loop to verify 429 response after threshold
-3. **CORS Test**: Attempt fetch from browser console on different origin
-4. **TLS Test**: Use openssl s_client to verify certificate and protocol
-5. **Input Test**: Submit known attack payloads via API client
-
-### 0.8.4 Impact Assessment
-
-**Direct Security Improvements Achieved**:
-
-| Improvement | Before | After |
-|-------------|--------|-------|
-| Security Headers | None | 10+ protective headers |
-| Rate Limiting | None | Configurable IP-based limits |
-| Input Validation | None | Type, format, length checks |
-| HTTPS Support | HTTP only | TLS 1.2+ encryption |
-| CORS Policy | None | Origin whitelist |
-
-**Minimal Side Effects on Existing Functionality**:
-- No breaking changes to API response formats
-- All existing endpoints continue to function
-- Response times slightly increased (~5-10ms) due to middleware processing
-- Memory usage slightly increased due to rate limit tracking
-
-### 0.8.5 Potential Impacts and Mitigation
-
-| Potential Impact | Likelihood | Mitigation |
-|-----------------|------------|------------|
-| Legitimate requests rate limited | Low | Configure appropriate limits, whitelist options |
-| CORS blocking valid clients | Medium | Maintain accurate origin whitelist |
-| Input validation too strict | Low | Tune validation rules per endpoint |
-| Performance degradation | Low | Benchmark middleware overhead |
-| Certificate management overhead | Medium | Automate with Let's Encrypt/certbot |
-
-### 0.8.6 Testing Commands
-
-**Execution Commands**:
-
-```bash
-# Run all tests
-npm test
-
-#### Run security tests only
-npm run test:security
-
-#### Run tests with coverage
-npm test -- --coverage
-
-#### Run specific test file
-npm test -- tests/security/headers.test.js
+Implementation snippet:
+```javascript
+router.get('/morning', (req, res) => {
+  res.status(200).json({ message: 'Good morning', timestamp: new Date().toISOString() });
+});
 ```
 
-**Security Verification Commands**:
+**File 2: MODIFY `src/routes/index.js`**
 
-```bash
-# Check npm vulnerabilities
-npm audit
+Changes required:
+- Add import statement for greeting routes module
+- Mount greeting routes using `router.use('/greeting', greetingRoutes)`
+- Update the endpoints discovery object in the root GET handler
 
-#### Test rate limiting
-for i in {1..15}; do curl -w "%{http_code}\n" -s localhost:3000/api/test; done
+**File 3: CREATE `tests/greeting.test.js`**
 
-#### Test HTTPS certificate
-openssl s_client -connect localhost:443 -tls1_2
+Purpose: Verify greeting endpoints function correctly with proper security.
 
-#### Inspect response headers
-curl -I https://localhost:443/
+Test scenarios:
+- `GET /api/greeting/morning` returns 200 with "Good morning" message
+- `GET /api/greeting/afternoon` returns 200 with "Good afternoon" message
+- `GET /api/greeting/evening` returns 200 with "Good evening" message
+- Response includes timestamp field
+- Security headers are present on responses
+- Content-Type is application/json
+
+**File 4: MODIFY `README.md`**
+
+Changes required:
+- Add greeting endpoints to the API Endpoints table
+- Include example curl commands for the new endpoints
+
+### 0.5.3 Endpoint Specifications
+
+**GET /api/greeting/morning**
+
+| Attribute | Value |
+|-----------|-------|
+| Method | GET |
+| Path | /api/greeting/morning |
+| Rate Limit | Public (30 requests/minute) |
+| Authentication | None required |
+| Response Code | 200 OK |
+
+Response body:
+```json
+{
+  "message": "Good morning",
+  "timestamp": "2024-01-15T10:30:00.000Z"
+}
 ```
 
-## 0.9 Scope Boundaries
+**GET /api/greeting/afternoon**
 
-### 0.9.1 Exhaustively In Scope
+| Attribute | Value |
+|-----------|-------|
+| Method | GET |
+| Path | /api/greeting/afternoon |
+| Rate Limit | Public (30 requests/minute) |
+| Authentication | None required |
+| Response Code | 200 OK |
 
-**Dependency Manifests**:
-- package.json - Primary dependency specification
-- package-lock.json - Exact version locking
-
-**Source Files with Security Components**:
-- src/index.js - Main application with middleware integration
-- src/config/*.js - All security configuration modules
-- src/middleware/*.js - All security middleware implementations
-- src/routes/*.js - Routes with validation middleware
-
-**Configuration Files**:
-- src/config/cors.config.js - CORS policy configuration
-- src/config/rateLimit.config.js - Rate limiting settings
-- src/config/helmet.config.js - Security header configuration
-- src/config/ssl.config.js - TLS/SSL certificate configuration
-- .env.example - Environment variable template
-
-**Infrastructure and Deployment**:
-- certificates/ - TLS certificate directory structure
-- .gitignore - Security-sensitive file exclusions
-
-**Security Test Files**:
-- tests/security/headers.test.js - Security header verification
-- tests/security/rateLimit.test.js - Rate limiting tests
-- tests/security/cors.test.js - CORS policy tests
-- tests/security/validation.test.js - Input validation tests
-
-**Documentation**:
-- README.md - Security setup and configuration documentation
-
-### 0.9.2 Explicitly Out of Scope
-
-**Feature Additions Unrelated to Security**:
-- User authentication/authorization systems (beyond security middleware)
-- Database integration or ORM setup
-- User management features
-- Business logic implementation
-- Frontend/UI components
-- Caching mechanisms
-- Logging infrastructure (beyond security error handling)
-- API versioning
-- Pagination
-- File upload handling
-
-**Performance Optimizations Not Required for Security**:
-- Response compression (gzip)
-- Static file serving optimization
-- Connection pooling
-- Memory caching
-- Load balancing configuration
-
-**Code Refactoring Beyond Security Fix Requirements**:
-- Code style/formatting changes
-- Variable renaming
-- Comment additions unrelated to security
-- File reorganization beyond security structure
-
-**Non-Vulnerable Dependencies**:
-- Any packages not directly related to security implementation
-- Testing utilities beyond security testing
-- Build tools
-- Linting tools
-
-**Style or Formatting Changes**:
-- ESLint configuration
-- Prettier configuration
-- Code formatting rules
-
-**Test Files Unrelated to Security Validation**:
-- Unit tests for business logic
-- Integration tests for non-security features
-- End-to-end tests
-- Performance tests
-
-### 0.9.3 Scope Boundary Summary
-
-| Category | In Scope | Out of Scope |
-|----------|----------|--------------|
-| Security Headers | ✓ helmet.js implementation | Extended CSP reporting |
-| Input Validation | ✓ express-validator setup | Complex business validation |
-| Rate Limiting | ✓ Basic IP-based limiting | Redis-backed distributed limiting |
-| HTTPS | ✓ TLS certificate configuration | Automated cert renewal |
-| CORS | ✓ Origin whitelist | Dynamic origin validation |
-| Dependencies | ✓ Security packages only | All other packages |
-| Testing | ✓ Security-focused tests | Full test suite |
-| Documentation | ✓ Security setup docs | Full API documentation |
-
-### 0.9.4 Boundary Justification
-
-**Security-First Scope Rationale**:
-
-The scope is deliberately constrained to security enhancements to:
-1. Minimize risk of introducing unrelated bugs
-2. Enable focused security review
-3. Simplify rollback if issues arise
-4. Allow incremental security hardening
-5. Maintain clear audit trail for security changes
-
-**Items Deferred to Future Iterations**:
-
-| Deferred Item | Reason | Future Phase |
-|--------------|--------|--------------|
-| Authentication system | Requires business logic decisions | User Management Phase |
-| Database integration | Not security-critical | Data Layer Phase |
-| Logging infrastructure | Operational concern | Monitoring Phase |
-| CI/CD security scanning | Deployment concern | DevOps Phase |
-| WAF integration | Infrastructure concern | Infrastructure Phase |
-
-### 0.9.5 Constraint Acknowledgment
-
-**Previous Constraints Superseded**:
-
-The user's explicit request for security middleware implementation supersedes the following previous technical specification constraints:
-
-| Previous Constraint | Status | Justification |
-|--------------------|--------|---------------|
-| C-001: Zero external npm dependencies | SUPERSEDED | User explicitly requested helmet.js, CORS middleware, etc. |
-| C-003: No authentication/authorization | ACKNOWLEDGED | Security middleware differs from auth systems |
-| Minimal HTTP server design | UPGRADED | Security requires Express framework |
-
-**Active Constraints Maintained**:
-- Focus on security improvements only
-- Maintain backward compatibility where possible
-- Use stable, well-maintained packages
-- Follow security best practices
-
-## 0.10 Special Instructions and Execution Parameters
-
-### 0.10.1 User-Specified Security Requirements
-
-**Explicit User Directives**:
-- Implement security headers using helmet.js
-- Add input validation for request data
-- Configure rate limiting for endpoint protection
-- Enable HTTPS support with TLS certificates
-- Update dependencies to secure versions
-- Configure proper CORS policies
-
-**Security-Specific Constraints Emphasized**:
-- Use helmet.js specifically (not alternative header middleware)
-- CORS must be configurable for specific origins
-- Rate limiting must protect public endpoints
-- HTTPS must use modern TLS versions
-
-### 0.10.2 Security Verification Commands
-
-**Dependency Vulnerability Scan**:
-```bash
-# Check for known vulnerabilities in dependencies
-npm audit
-
-#### Detailed JSON report for CI integration
-npm audit --json
-
-#### Attempt automatic fixes for vulnerabilities
-npm audit fix
+Response body:
+```json
+{
+  "message": "Good afternoon",
+  "timestamp": "2024-01-15T14:30:00.000Z"
+}
 ```
 
-**Security Test Execution**:
-```bash
-# Run all security tests
-npm run test:security
+**GET /api/greeting/evening**
 
-#### Run with verbose output
-npm test -- --verbose tests/security/
+| Attribute | Value |
+|-----------|-------|
+| Method | GET |
+| Path | /api/greeting/evening |
+| Rate Limit | Public (30 requests/minute) |
+| Authentication | None required |
+| Response Code | 200 OK |
 
-#### Run with coverage report
-npm test -- --coverage --collectCoverageFrom='src/**/*.js'
+Response body:
+```json
+{
+  "message": "Good evening",
+  "timestamp": "2024-01-15T19:30:00.000Z"
+}
 ```
 
-**Full Test Suite Validation**:
-```bash
-# Run complete test suite
-npm test
+### 0.5.4 User Interface Design
 
-#### Run tests in CI mode
-CI=true npm test
+**Not Applicable** - This feature implements server-side API endpoints only. No UI components, Figma screens, or frontend elements are specified or required.
 
-#### Watch mode for development
-npm test -- --watch
+## 0.6 Scope Boundaries
+
+### 0.6.1 Exhaustively In Scope
+
+**Core Feature Files:**
+
+| Scope | Files/Patterns |
+|-------|----------------|
+| New greeting routes | `src/routes/greeting.routes.js` |
+| Route integration | `src/routes/index.js` |
+
+**Test Files:**
+
+| Scope | Files/Patterns |
+|-------|----------------|
+| Greeting endpoint tests | `tests/greeting.test.js` |
+
+**Documentation:**
+
+| Scope | Files/Patterns |
+|-------|----------------|
+| API documentation | `README.md` (API Endpoints section) |
+
+**Integration Points:**
+
+| Component | Specific Integration |
+|-----------|---------------------|
+| `src/routes/index.js` | Lines ~28-30 (imports), ~90-92 (route mounting), ~68-74 (endpoints object) |
+| Rate limiting | Import and apply `publicLimiter` from existing middleware |
+| Error handling | Inherited automatically from middleware chain |
+
+**Response Format:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| message | string | The greeting message (e.g., "Good morning") |
+| timestamp | string | ISO 8601 formatted timestamp |
+
+### 0.6.2 Explicitly Out of Scope
+
+**Unrelated Features or Modules:**
+
+- Health check routes (`src/routes/health.routes.js`) - No modification needed
+- Security configuration files (`src/config/*`) - No changes required
+- Middleware implementations (`src/middleware/*`) - Reuse only, no modification
+- Main application entry (`src/index.js`) - No direct modification
+- Existing security tests (`tests/security/*`) - Not modified
+
+**Performance Optimizations:**
+
+- Response caching
+- Load balancing configurations
+- Database query optimization (no database involved)
+
+**Refactoring:**
+
+- Existing route structure changes
+- Middleware chain modifications
+- Configuration file consolidation
+
+**Additional Features Not Specified:**
+
+- Dynamic greeting based on actual time of day (time-zone aware)
+- Personalized greetings with user names
+- Multi-language support (internationalization)
+- Greeting message configuration via environment variables
+- POST/PUT/DELETE endpoints for greetings
+- Greeting message storage or persistence
+
+**Security Enhancements:**
+
+- Additional authentication for greeting endpoints
+- Custom rate limiting configuration changes
+- New CORS origin additions
+- SSL/TLS certificate modifications
+
+**Infrastructure:**
+
+- Docker configuration changes
+- CI/CD pipeline modifications
+- Deployment scripts
+- Monitoring/logging enhancements
+
+### 0.6.3 Boundary Justification
+
+The scope is intentionally limited to the user's explicit request: creating endpoints that return "Good morning", "Good afternoon", and "Good evening" messages. The implementation:
+
+- Leverages **existing Express.js integration** (already installed)
+- Follows **established patterns** from the health routes module
+- Maintains **security posture** through inherited middleware
+- Requires **minimal code changes** to achieve the desired functionality
+- Provides **test coverage** for quality assurance
+
+## 0.7 Rules for Feature Addition
+
+### 0.7.1 Code Conventions to Follow
+
+**ES Module Pattern:**
+
+All new files must use ES Module syntax consistent with the existing codebase:
+- Use `import`/`export` statements (not `require`/`module.exports`)
+- Package.json specifies `"type": "module"`
+
+**JSDoc Documentation:**
+
+Every exported function and route handler must include JSDoc comments following the established pattern:
+```javascript
+/**
+ * GET /morning - Good Morning Greeting
+ * 
+ * @route GET /greeting/morning
+ * @returns {object} Greeting response
+ */
 ```
 
-### 0.10.3 Research Documentation
+**Router Creation Pattern:**
 
-**Security Advisories Consulted**:
-| Source | Topic | Reference |
-|--------|-------|-----------|
-| npm | helmet package | npmjs.com/package/helmet |
-| npm | cors package | npmjs.com/package/cors |
-| npm | express-rate-limit | npmjs.com/package/express-rate-limit |
-| npm | express-validator | npmjs.com/package/express-validator |
-| OWASP | Node.js Security | owasp.org/www-project-nodejs-security-guidelines |
-| Mozilla | TLS Configuration | wiki.mozilla.org/Security/Server_Side_TLS |
-| Express.js | Security Best Practices | expressjs.com/en/advanced/best-practice-security.html |
-
-**Security Standards Applied**:
-- OWASP Node.js Security Cheat Sheet
-- Mozilla Server Side TLS Guidelines (Intermediate Profile)
-- HTTP Security Headers Best Practices
-- Express.js Production Best Practices
-
-### 0.10.4 Implementation Constraints
-
-**Priority Order**:
-1. Security fix implementation first
-2. Backward compatibility second
-3. Performance optimization third
-
-**Backward Compatibility Requirements**:
-- API response formats unchanged
-- Existing endpoints continue functioning
-- HTTP clients can upgrade to HTTPS gradually
-
-**Deployment Considerations**:
-| Consideration | Approach |
-|--------------|----------|
-| Zero downtime | Rolling deployment supported |
-| Certificate management | Environment variable paths |
-| Configuration | Environment-based settings |
-| Monitoring | Standard HTTP status codes |
-
-### 0.10.5 Environment-Specific Configurations
-
-**Development Environment**:
-```bash
-NODE_ENV=development
-PORT=3000
-HTTPS_PORT=3443
-CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
-RATE_LIMIT_WINDOW_MS=60000
-RATE_LIMIT_MAX=1000
-SSL_KEY_PATH=./certificates/dev-key.pem
-SSL_CERT_PATH=./certificates/dev-cert.pem
-TRUST_PROXY=false
+Follow the established Express Router pattern from `health.routes.js`:
+```javascript
+const router = Router();
+router.use(publicLimiter);
+// Define routes
+export default router;
 ```
 
-**Production Environment**:
-```bash
-NODE_ENV=production
-PORT=80
-HTTPS_PORT=443
-CORS_ALLOWED_ORIGINS=https://example.com,https://app.example.com
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX=100
-SSL_KEY_PATH=/etc/ssl/private/server.key
-SSL_CERT_PATH=/etc/ssl/certs/server.crt
-TRUST_PROXY=true
+### 0.7.2 Integration Requirements
+
+**Route Mounting Convention:**
+
+New route modules must be:
+- Imported in `src/routes/index.js`
+- Mounted using `router.use('/path', routeModule)`
+- Added to the endpoints discovery object
+
+**Middleware Application:**
+
+- Apply `publicLimiter` for public-facing endpoints
+- Use `generalLimiter` for standard API rate limiting
+- Use `authLimiter` for authentication endpoints (not applicable here)
+
+### 0.7.3 Testing Requirements
+
+**Test File Naming:**
+
+Tests must follow the pattern: `tests/<feature>.test.js`
+
+**Test Structure:**
+
+Use Jest with Supertest following the existing test patterns:
+```javascript
+import { app } from '../src/index.js';
+import request from 'supertest';
+
+describe('Feature Tests', () => {
+  it('should return expected response', async () => {
+    const response = await request(app).get('/api/endpoint');
+    expect(response.status).toBe(200);
+  });
+});
 ```
 
-### 0.10.6 Secrets Management
+**Required Test Coverage:**
 
-**Security-Sensitive Items**:
+- HTTP status code verification
+- Response body structure validation
+- Content-Type header verification
+- Security headers presence (inherited from Helmet)
 
-| Item | Storage Method | Notes |
-|------|---------------|-------|
-| SSL Private Key | File system (restricted permissions) | Never in version control |
-| SSL Certificate | File system | Can be in version control if public |
-| Environment variables | .env file (git-ignored) | Use secrets manager in production |
-| CORS origins | Environment variable | Different per environment |
+### 0.7.4 Response Format Standards
 
-**Git Ignore Patterns for Security**:
-```gitignore
-# Environment files
-.env
-.env.local
-.env.*.local
+**Standard Success Response:**
 
-#### SSL/TLS Certificates
-certificates/*.pem
-certificates/*.key
-certificates/*.crt
-*.p12
-*.pfx
-
-#### Dependency directories
-node_modules/
-
-#### Logs
-*.log
-npm-debug.log*
+```javascript
+{
+  "message": "Response message",
+  "timestamp": "ISO 8601 timestamp"
+}
 ```
 
-### 0.10.7 Compliance Considerations
+**HTTP Status Codes:**
 
-**Security Standards Alignment**:
+| Code | Usage |
+|------|-------|
+| 200 | Successful GET request |
+| 404 | Route not found (handled by notFoundHandler) |
+| 429 | Rate limit exceeded |
+| 500 | Server error |
 
-| Standard | Relevance | Implementation |
-|----------|-----------|----------------|
-| OWASP Top 10 | High | Input validation, security headers |
-| PCI-DSS | Medium | HTTPS, input validation |
-| SOC 2 | Medium | Rate limiting, access controls |
-| GDPR | Low | Data protection via HTTPS |
+### 0.7.5 Security Requirements Specific to Feature
 
-**Audit Trail Requirements**:
-- All security configuration changes documented
-- Security middleware versions logged
-- Rate limit events can be monitored
-- Validation failures trackable
+**Inherited Security Controls:**
 
-### 0.10.8 Post-Implementation Checklist
+| Control | Enforcement |
+|---------|-------------|
+| Rate Limiting | Automatic via `publicLimiter` (30 req/min) |
+| CORS | Automatic via global `cors` middleware |
+| Security Headers | Automatic via global `helmet` middleware |
+| Input Sanitization | Not required (no user input) |
+| Authentication | Not required (public endpoints) |
 
-**Security Verification Checklist**:
-- [ ] npm audit returns 0 vulnerabilities
-- [ ] All security headers present in responses
-- [ ] Rate limiting functioning correctly
-- [ ] CORS blocking unauthorized origins
-- [ ] Input validation rejecting invalid data
-- [ ] HTTPS working with valid certificate
-- [ ] All security tests passing
-- [ ] Documentation updated with security setup
-- [ ] .env.example contains all security variables
-- [ ] .gitignore excludes sensitive files
+**Information Exposure:**
+
+- Do not expose server internals in responses
+- Responses contain only the greeting message and timestamp
+- No stack traces or error details in production mode
+
+### 0.7.6 User-Specified Rules
+
+No additional rules were explicitly specified by the user beyond the core requirement to return the greeting messages. The implementation follows all existing project conventions and security practices.
+
+## 0.8 References
+
+### 0.8.1 Repository Files and Folders Searched
+
+**Root Level Files:**
+
+| File Path | Purpose | Findings |
+|-----------|---------|----------|
+| `package.json` | NPM manifest | Express.js ^4.21.0 already installed, Node >=20.0.0 required |
+| `package-lock.json` | Dependency lock | Express 4.22.1 resolved |
+| `README.md` | Documentation | Contains API documentation patterns, security features |
+| `.env.example` | Environment template | Environment variable contract defined |
+| `jest.config.js` | Test configuration | ESM Jest setup for tests/**/*.test.js |
+
+**Source Directory (`src/`):**
+
+| File/Folder Path | Purpose | Findings |
+|------------------|---------|----------|
+| `src/index.js` | Application entry | Middleware stack order, route mounting at `/api` |
+| `src/routes/index.js` | Main router | Route aggregation pattern, health routes mount |
+| `src/routes/health.routes.js` | Health endpoints | Reference pattern for new routes |
+| `src/config/cors.config.js` | CORS config | Origin validation logic |
+| `src/config/helmet.config.js` | Security headers | CSP and header configuration |
+| `src/config/rateLimit.config.js` | Rate limit presets | General, auth, and public limiter configs |
+| `src/config/ssl.config.js` | TLS config | SSL/TLS settings |
+| `src/middleware/rateLimiter.js` | Rate limiters | publicLimiter available for import |
+| `src/middleware/errorHandler.js` | Error handling | Centralized error responses |
+| `src/middleware/validator.js` | Input validation | Validation chains if needed |
+
+**Test Directory (`tests/`):**
+
+| File/Folder Path | Purpose | Findings |
+|------------------|---------|----------|
+| `tests/security/cors.test.js` | CORS tests | Jest/Supertest pattern reference |
+| `tests/security/headers.test.js` | Headers tests | Security header verification pattern |
+| `tests/security/rateLimit.test.js` | Rate limit tests | Rate limiter testing pattern |
+| `tests/security/validation.test.js` | Validation tests | Input validation testing pattern |
+
+**Documentation Directory (`blitzy/`):**
+
+| File/Folder Path | Purpose | Findings |
+|------------------|---------|----------|
+| `blitzy/documentation/` | Project docs | Technical specifications and project guide |
+
+### 0.8.2 Attachments Provided
+
+**No attachments were provided by the user for this feature request.**
+
+### 0.8.3 Figma Screens Provided
+
+**No Figma screens or URLs were provided by the user for this feature request.**
+
+This feature is purely a backend API implementation without any user interface components.
+
+### 0.8.4 Environment Verification
+
+| Requirement | Verified Status | Actual Value |
+|-------------|-----------------|--------------|
+| Node.js >=20.0.0 | ✓ Verified | v20.19.6 |
+| npm >=10.x | ✓ Verified | v11.1.0 |
+| Express.js ^4.21.0 | ✓ Installed | 4.22.1 |
+| Dependencies | ✓ Installed | npm ci successful |
+
+### 0.8.5 Key Implementation References
+
+**Pattern Files for Implementation:**
+
+| Reference File | Pattern Used |
+|----------------|--------------|
+| `src/routes/health.routes.js` | Route module structure, rate limiter application |
+| `src/routes/index.js` | Route mounting and import patterns |
+| `tests/security/headers.test.js` | Test file structure and assertions |
+
+**External Documentation:**
+
+| Resource | URL | Relevance |
+|----------|-----|-----------|
+| Express.js Router | https://expressjs.com/en/guide/routing.html | Router API reference |
+| Jest Testing | https://jestjs.io/docs/getting-started | Test framework documentation |
+| Supertest | https://github.com/visionmedia/supertest | HTTP testing library |
 
