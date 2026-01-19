@@ -1,0 +1,17 @@
+# Flask Web Framework (equivalent to Express.js)
+Flask>=3.0.0
+
+# Production WSGI Server (equivalent to Node.js HTTP server)
+gunicorn>=21.0.0
+
+# Security Headers Middleware (equivalent to Helmet.js)
+flask-talisman>=1.1.0
+
+# Response Compression (equivalent to compression middleware)
+flask-compress>=1.14
+
+# Environment Variable Management (equivalent to dotenv)
+python-dotenv>=1.0.0
+
+# Production-ready features
+Werkzeug>=3.0.0
