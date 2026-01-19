@@ -694,27 +694,34 @@ process.on('SIGTERM', () => {
 **Development Environment Setup:**
 ```bash
 # Install dependencies
+
 npm install
 
 #### Create environment file
+
 cp .env.example .env
 
 #### Start development server with auto-reload
+
 npm run dev
 ```
 
 **Production Deployment with PM2:**
 ```bash
 # Install PM2 globally (if not already installed)
+
 npm install -g pm2
 
 #### Start application in production mode
+
 npm run pm2:start
 
 #### View logs
+
 npm run pm2:logs
 
 #### Stop application
+
 npm run pm2:stop
 ```
 
