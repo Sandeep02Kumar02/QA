@@ -1,22 +1,24 @@
-# QA Flask Application
+# QA Express Application
 
-Production-ready Flask Hello World API with comprehensive enterprise features including security headers, response compression, structured logging, and Gunicorn production deployment.
+Production-ready Express.js Hello World API with comprehensive enterprise features including security headers, response compression, structured logging, and PM2 production deployment.
+
+This is a test project for integrating with Backprop, a tool used for code analysis and AI-assisted development.
 
 ## Features
 
-- **Flask Framework** - Modern Python web framework with routing and middleware support
-- **Security Headers** - Flask-Talisman integration (equivalent to Helmet.js)
-- **Response Compression** - Flask-Compress for gzip compression
-- **Structured Logging** - Python logging with console and file transports
-- **HTTP Request Logging** - Morgan-equivalent request logging middleware
-- **Gunicorn Deployment** - Production WSGI server with clustering support
-- **Environment Configuration** - python-dotenv for environment variable management
+- **Express.js Framework** - Modern Node.js web framework with routing and middleware support
+- **Security Headers** - Helmet.js integration for HTTP header protection
+- **Response Compression** - gzip compression for optimized bandwidth
+- **Structured Logging** - Winston logger with console and file transports
+- **HTTP Request Logging** - Morgan middleware piped through Winston
+- **PM2 Deployment** - Production process manager with clustering support
+- **Environment Configuration** - dotenv for environment variable management
 
 ## Prerequisites
 
-- Python 3.10 or higher
-- pip (Python package manager)
-- Gunicorn (for production deployment)
+- Node.js v18.0.0 or higher
+- npm (Node.js package manager)
+- PM2 (for production deployment) - `npm install -g pm2`
 
 ## Installation
 
@@ -24,23 +26,16 @@ Production-ready Flask Hello World API with comprehensive enterprise features in
 
 ```bash
 git clone <repository-url>
-cd qa-flask-app
+cd qa-express-app
 ```
 
-### 2. Create virtual environment
+### 2. Install dependencies
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+npm install
 ```
 
-### 3. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Create environment file
+### 3. Create environment file
 
 ```bash
 cp .env.example .env
@@ -60,50 +55,57 @@ The application uses environment variables for configuration:
 
 ### Environment Modes
 
-- **Development**: Verbose logging, stack traces in errors, Flask auto-reload
-- **Production**: Minimal logging, no stack traces, Gunicorn workers
+- **Development**: Verbose logging, stack traces in errors, colored console output
+- **Production**: Minimal logging, no stack traces, JSON log format, file logging
 
 ## Running the Application
 
 ### Development Mode
 
 ```bash
-# Activate virtual environment
-source venv/bin/activate
+# Run with nodemon (auto-reload)
+npm run dev
 
-# Run Flask development server
-python src/server.py
-
-# Or via module
-python -m src.server
+# Or run directly with Node.js
+npm start
 ```
 
 The development server includes:
-- Auto-reload on file changes
+- Auto-reload on file changes (via nodemon)
 - Debug mode with detailed error pages
 - Colored console logging
 
-### Production Mode with Gunicorn
+### Production Mode with PM2
 
 ```bash
-# Activate virtual environment
-source venv/bin/activate
+# Install PM2 globally (if not already installed)
+npm install -g pm2
 
-# Start with Gunicorn
-gunicorn -c gunicorn.conf.py src.app:app
+# Start application with PM2
+npm run pm2:start
 
-# Or with environment override
-NODE_ENV=production gunicorn -c gunicorn.conf.py src.app:app
+# View logs
+npm run pm2:logs
+
+# Restart application
+npm run pm2:restart
+
+# Stop application
+npm run pm2:stop
 ```
 
-### Gunicorn Commands
+### PM2 Commands
 
 | Command | Description |
 |---------|-------------|
-| `gunicorn -c gunicorn.conf.py src.app:app` | Start application |
-| `kill -HUP $(cat gunicorn.pid)` | Zero-downtime reload |
-| `kill -TERM $(cat gunicorn.pid)` | Graceful shutdown |
-| `tail -f logs/gunicorn-*.log` | View logs |
+| `pm2 start ecosystem.config.js` | Start application |
+| `pm2 restart ecosystem.config.js` | Restart all instances |
+| `pm2 reload ecosystem.config.js` | Zero-downtime reload |
+| `pm2 stop ecosystem.config.js` | Stop all instances |
+| `pm2 delete ecosystem.config.js` | Remove from PM2 |
+| `pm2 logs` | View real-time logs |
+| `pm2 monit` | Real-time monitoring |
+| `pm2 status` | View process status |
 
 ## API Endpoints
 
@@ -134,38 +136,37 @@ Returns health status for load balancer compatibility.
 ```json
 {
   "status": "ok",
-  "timestamp": "2024-01-15T12:00:00.000000"
+  "timestamp": "2024-01-15T12:00:00.000Z",
+  "uptime": 3600
 }
 ```
 
 ## Project Structure
 
 ```
-qa-flask-app/
+qa-express-app/
 ├── src/
-│   ├── __init__.py           # Package initialization
-│   ├── app.py                # Flask application factory
-│   ├── server.py             # Server entry point
+│   ├── app.js                # Express application factory
+│   ├── server.js             # Server entry point
 │   ├── config/
-│   │   └── __init__.py       # Configuration module
+│   │   └── index.js          # Configuration module
 │   ├── routes/
-│   │   ├── __init__.py       # Route aggregator
-│   │   └── health_routes.py  # Health check routes
+│   │   ├── index.js          # Route aggregator
+│   │   └── health.routes.js  # Health check routes
 │   ├── middlewares/
-│   │   ├── __init__.py       # Middleware package
-│   │   ├── error_middleware.py    # Error handling
-│   │   └── morgan_middleware.py   # Request logging
+│   │   ├── error.middleware.js    # Error handling
+│   │   └── morgan.middleware.js   # Request logging
 │   └── utils/
-│       ├── __init__.py       # Utils package
-│       └── logger.py         # Python logging utility
+│       └── logger.js         # Winston logger utility
 ├── logs/                     # Log files directory
 │   └── .gitkeep
-├── venv/                     # Virtual environment (not committed)
+├── node_modules/             # Dependencies (not committed)
 ├── .env                      # Environment variables (not committed)
 ├── .env.example              # Environment template
 ├── .gitignore                # Git ignore rules
-├── gunicorn.conf.py          # Gunicorn configuration
-├── requirements.txt          # Python dependencies
+├── ecosystem.config.js       # PM2 configuration
+├── package.json              # Node.js dependencies
+├── package-lock.json         # Dependency lock file
 └── README.md                 # This file
 ```
 
@@ -173,23 +174,29 @@ qa-flask-app/
 
 The application uses the following middleware in order:
 
-1. **Flask-Talisman** (Security Headers)
+1. **Helmet** (Security Headers)
    - Content-Security-Policy
    - X-Content-Type-Options: nosniff
    - X-Frame-Options: DENY
    - X-XSS-Protection
    - Strict-Transport-Security (production only)
 
-2. **Flask-Compress** (Response Compression)
-   - gzip compression for responses > 500 bytes
-   - Reduces bandwidth by up to 70%
+2. **Compression** (Response Compression)
+   - gzip compression for responses
+   - Reduces bandwidth usage
 
-3. **Morgan Middleware** (HTTP Request Logging)
-   - Development: Concise colored output
-   - Production: Apache combined log format
-   - Skips health check endpoints
+3. **Body Parsers**
+   - express.json() for JSON payloads
+   - express.urlencoded() for form data
 
-4. **Error Handlers** (Centralized Error Handling)
+4. **Morgan** (HTTP Request Logging)
+   - Development: 'dev' format (concise colored output)
+   - Production: 'combined' format (Apache combined log format)
+
+5. **Routes** (Application Routes)
+   - Modular route handling via Express Router
+
+6. **Error Handlers** (Centralized Error Handling)
    - Consistent JSON error responses
    - Stack traces in development only
    - Error logging with full context
@@ -200,16 +207,15 @@ The application uses the following middleware in order:
 |----------|------|-------------|
 | Combined | `logs/combined.log` | All log levels (production) |
 | Errors | `logs/error.log` | Error level only (production) |
-| Gunicorn Access | `logs/gunicorn-access.log` | HTTP access logs |
-| Gunicorn Error | `logs/gunicorn-error.log` | Gunicorn errors |
+| PM2 Out | `logs/pm2-out.log` | PM2 stdout logs |
+| PM2 Error | `logs/pm2-error.log` | PM2 stderr logs |
 
 ## Security Features
 
-- **HTTPS Enforcement** (production only via Flask-Talisman)
-- **Security Headers** (CSP, X-Frame-Options, etc.)
-- **Request Size Limiting** (10KB max body)
-- **No Stack Traces in Production**
-- **Environment Variable Validation**
+- **Security Headers** via Helmet (CSP, X-Frame-Options, etc.)
+- **No Stack Traces in Production** error responses
+- **Environment Variable Validation** at startup
+- **Graceful Shutdown** handling for process signals
 
 ## Testing
 
@@ -222,6 +228,9 @@ curl http://localhost:3000/health
 
 # Test with verbose output
 curl -v http://localhost:3000/
+
+# Test 404 error handling
+curl http://localhost:3000/nonexistent
 ```
 
 ## Development
@@ -230,40 +239,60 @@ curl -v http://localhost:3000/
 
 1. Create a new route file in `src/routes/`:
 
-```python
-# src/routes/users_routes.py
-from flask import Blueprint, jsonify
+```javascript
+// src/routes/users.routes.js
+const express = require('express');
+const router = express.Router();
 
-users_bp = Blueprint('users', __name__)
+router.get('/users', (req, res) => {
+  res.json({ users: [] });
+});
 
-@users_bp.route('/users', methods=['GET'])
-def get_users():
-    return jsonify(users=[])
+module.exports = router;
 ```
 
-2. Register the blueprint in `src/routes/__init__.py`:
+2. Import and mount in `src/routes/index.js`:
 
-```python
-from src.routes.users_routes import users_bp
-
-def register_routes(app):
-    # ... existing routes ...
-    app.register_blueprint(users_bp)
+```javascript
+const usersRoutes = require('./users.routes');
+router.use('/', usersRoutes);
 ```
 
-### Custom Error Handling
+### Adding New Middleware
 
-```python
-from src.middlewares.error_middleware import AppError
+1. Create middleware in `src/middlewares/`:
 
-@app.route('/example')
-def example():
-    raise AppError('Custom error message', status_code=400)
+```javascript
+// src/middlewares/auth.middleware.js
+const authMiddleware = (req, res, next) => {
+  // Authentication logic
+  next();
+};
+
+module.exports = authMiddleware;
 ```
+
+2. Register in `src/app.js` before routes:
+
+```javascript
+const authMiddleware = require('./middlewares/auth.middleware');
+app.use(authMiddleware);
+```
+
+## Scripts
+
+| Script | Command | Description |
+|--------|---------|-------------|
+| `start` | `node src/server.js` | Start production server |
+| `dev` | `nodemon src/server.js` | Start development server with auto-reload |
+| `pm2:start` | `pm2 start ecosystem.config.js` | Start with PM2 |
+| `pm2:stop` | `pm2 stop ecosystem.config.js` | Stop PM2 processes |
+| `pm2:restart` | `pm2 restart ecosystem.config.js` | Restart PM2 processes |
+| `pm2:logs` | `pm2 logs` | View PM2 logs |
 
 ## License
 
-MIT
+ISC
 
 ## Author
 
