@@ -308,12 +308,33 @@ npm audit fix
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
 | GET | `/api/` | API root endpoint | Standard |
+| GET | `/api/greeting` | Returns "Good evening" greeting | Standard |
 
 All API routes are protected by:
 - Security headers (helmet.js)
 - CORS policy
 - Rate limiting
 - Input validation (where applicable)
+
+### Greeting Endpoint
+
+| Method | Endpoint | Description | Rate Limit |
+|--------|----------|-------------|------------|
+| GET | `/api/greeting` | Returns "Good evening" greeting message | Standard |
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Good evening",
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+This endpoint is protected by the same security middleware stack as all other API routes, including:
+- **Helmet.js security headers** - CSP, X-Frame-Options, HSTS, etc.
+- **CORS policy** - Origin validation based on configured whitelist
+- **Rate limiting** - Standard rate limits (100 requests per 15 minutes in production)
 
 ## Security Headers
 
