@@ -16,6 +16,7 @@
  * 
  * Available Endpoints:
  * - GET /api           - Root API information and endpoint discovery
+ * - GET /api/greeting  - Good evening greeting message
  * - GET /api/health    - Basic health check
  * - GET /api/health/ready - Readiness probe for container orchestration
  * - GET /api/health/live  - Liveness probe for container orchestration
@@ -52,6 +53,7 @@ const router = Router();
  *   "version": "1.0.0",
  *   "timestamp": "2024-01-15T10:30:00.000Z",
  *   "endpoints": {
+ *     "greeting": "/api/greeting",
  *     "health": "/api/health",
  *     "healthReady": "/api/health/ready",
  *     "healthLive": "/api/health/live",
@@ -66,11 +68,36 @@ router.get('/', (req, res) => {
     version: process.env.npm_package_version || process.env.APP_VERSION || '1.0.0',
     timestamp: new Date().toISOString(),
     endpoints: {
+      greeting: '/api/greeting',
       health: '/api/health',
       healthReady: '/api/health/ready',
       healthLive: '/api/health/live',
       healthInfo: '/api/health/info'
     }
+  });
+});
+
+/**
+ * GET /greeting - Good Evening Greeting Endpoint
+ * 
+ * Returns a friendly greeting message for API clients.
+ * Follows the same response format as other API endpoints.
+ * 
+ * @route GET /api/greeting
+ * @returns {object} 200 - Greeting response with success, message, and timestamp
+ * @example
+ * // Response
+ * {
+ *   "success": true,
+ *   "message": "Good evening",
+ *   "timestamp": "2024-01-15T10:30:00.000Z"
+ * }
+ */
+router.get('/greeting', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Good evening',
+    timestamp: new Date().toISOString()
   });
 });
 
