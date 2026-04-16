@@ -1,6 +1,6 @@
-# Secure Express.js API
+# Secure Flask API
 
-A production-ready Node.js/Express.js API with comprehensive security middleware implementation. This project demonstrates enterprise-grade security practices including HTTP security headers, CORS configuration, rate limiting, input validation, and HTTPS/TLS support.
+A production-ready Python 3/Flask API with comprehensive security middleware implementation. This project demonstrates enterprise-grade security practices including HTTP security headers, CORS configuration, rate limiting, input validation, and HTTPS/TLS support.
 
 Created by Blitzy
 
@@ -23,7 +23,7 @@ Created by Blitzy
 
 This application implements a comprehensive security middleware stack following OWASP security guidelines:
 
-### Security Headers (helmet.js)
+### Security Headers
 - **Content-Security-Policy (CSP)**: Prevents XSS attacks and code injection by controlling resource loading
 - **X-Frame-Options**: Protects against clickjacking attacks (set to SAMEORIGIN)
 - **X-Content-Type-Options**: Prevents MIME-type sniffing attacks (set to nosniff)
@@ -41,19 +41,18 @@ This application implements a comprehensive security middleware stack following 
 - IP-based request throttling to prevent abuse
 - Configurable time windows and request limits
 - Protection against brute force and DoS attacks
-- Standard RateLimit headers for client feedback (draft-8)
+- Multiple rate limit profiles (general, auth, public)
 
 ### Input Validation
-- Server-side request validation using express-validator
+- Server-side request validation with custom validators
 - Type, format, and length validation
 - Input sanitization for XSS prevention
-- Custom validation chains for specific endpoints
+- Reusable validation utilities for string, email, integer, boolean, and ID fields
 
 ### HTTPS/TLS Support
 - TLS 1.2+ encryption for data in transit
 - Configurable certificate paths
-- Automatic HTTP to HTTPS redirect option
-- Modern cipher suite support
+- Modern cipher suite support (Mozilla intermediate profile)
 
 ## Prerequisites
 
@@ -61,20 +60,20 @@ Before running this application, ensure you have the following installed:
 
 | Requirement | Version | Purpose |
 |-------------|---------|---------|
-| Node.js | 20.x LTS or higher | JavaScript runtime environment |
-| npm | 10.x or higher | Package manager (comes with Node.js) |
+| Python | 3.10 or higher | Python runtime environment |
+| pip | 21.x or higher | Python package manager |
 | TLS Certificates | - | Required for HTTPS support (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup)) |
 
 ### Verify Installation
 
 ```bash
-# Check Node.js version
-node --version
-# Expected output: v20.x.x or higher
+# Check Python version
+python3 --version
+# Expected output: Python 3.10.x or higher
 
-# Check npm version
-npm --version
-# Expected output: 10.x.x or higher
+# Check pip version
+pip3 --version
+# Expected output: pip 21.x.x or higher
 ```
 
 ## Installation
@@ -82,22 +81,30 @@ npm --version
 1. **Clone the repository**
    ```bash
    git clone <repository-url>
-   cd secure-express-api
+   cd secure-flask-api
    ```
 
-2. **Install dependencies**
+2. **Create a virtual environment**
    ```bash
-   npm install
+   python3 -m venv venv
+   source venv/bin/activate  # On Linux/macOS
+   # or
+   venv\Scripts\activate     # On Windows
    ```
 
-3. **Copy environment configuration**
+3. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Copy environment configuration**
    ```bash
    cp .env.example .env
    ```
 
-4. **Configure environment variables** (see [Configuration](#configuration))
+5. **Configure environment variables** (see [Configuration](#configuration))
 
-5. **Set up TLS certificates** (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup))
+6. **Set up TLS certificates** (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup))
 
 ### Installing Dependencies Manually
 
@@ -105,11 +112,10 @@ If you need to install dependencies individually:
 
 ```bash
 # Production dependencies
-npm install express@^4.21.0 helmet@^8.1.0 cors@^2.8.5 \
-  express-rate-limit@^8.2.1 express-validator@^7.3.1
+pip install flask>=3.1.0 flask-cors>=6.0.0 flask-limiter>=4.1.0
 
-# Development dependencies
-npm install --save-dev jest@^29.7.0 supertest@^7.0.0 nodemon@^3.1.0
+# Development/test dependencies
+pip install pytest>=9.0.0 requests>=2.33.0
 ```
 
 ## Configuration
@@ -120,7 +126,8 @@ Create a `.env` file in the project root with the following environment variable
 
 | Variable | Description | Example Value |
 |----------|-------------|---------------|
-| `NODE_ENV` | Application environment | `development` or `production` |
+| `FLASK_ENV` | Application environment | `development` or `production` |
+| `NODE_ENV` | Application environment (alternate) | `development` or `production` |
 | `PORT` | HTTP server port | `3000` |
 | `HTTPS_PORT` | HTTPS server port | `443` or `3443` |
 
@@ -144,16 +151,11 @@ Create a `.env` file in the project root with the following environment variable
 | `RATE_LIMIT_WINDOW_MS` | Time window in milliseconds | `900000` (15 minutes) |
 | `RATE_LIMIT_MAX` | Maximum requests per window | `100` |
 
-### Proxy Configuration
-
-| Variable | Description | Example Value |
-|----------|-------------|---------------|
-| `TRUST_PROXY` | Enable if behind reverse proxy | `true` or `false` |
-
 ### Example .env File
 
 ```bash
 # Application Environment
+FLASK_ENV=development
 NODE_ENV=development
 PORT=3000
 HTTPS_PORT=3443
@@ -168,19 +170,24 @@ CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
 # Rate Limiting
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX=100
-
-# Proxy Configuration
-TRUST_PROXY=false
 ```
 
 ## Running the Application
 
 ### Development Mode
 
-Start the application with auto-reload on file changes:
+Start the application with debug mode and auto-reload on file changes:
 
 ```bash
-npm run dev
+source venv/bin/activate
+python -m src.app
+```
+
+Or directly:
+
+```bash
+source venv/bin/activate
+FLASK_ENV=development python -m src.app
 ```
 
 ### Production Mode
@@ -188,17 +195,19 @@ npm run dev
 Start the application for production:
 
 ```bash
-npm start
+source venv/bin/activate
+FLASK_ENV=production python -m src.app
 ```
 
-### Available npm Scripts
+### Available Commands
 
-| Script | Command | Description |
-|--------|---------|-------------|
-| `start` | `node src/index.js` | Start production server |
-| `dev` | `nodemon src/index.js` | Start development server with hot reload |
-| `test` | `jest` | Run all tests |
-| `test:security` | `jest tests/security` | Run security tests only |
+| Command | Description |
+|---------|-------------|
+| `python -m src.app` | Start the server |
+| `pytest` | Run all tests |
+| `pytest tests/security/` | Run security tests only |
+| `pytest tests/routes/` | Run route tests only |
+| `pytest -v` | Run all tests with verbose output |
 
 ### Verifying the Server is Running
 
@@ -206,17 +215,17 @@ After starting the application, verify it's running:
 
 ```bash
 # Health check endpoint (HTTP)
-curl http://localhost:3000/health
+curl http://localhost:3000/api/health
 
-# Health check endpoint (HTTPS)
-curl -k https://localhost:3443/health
+# API root endpoint
+curl http://localhost:3000/api/
 ```
 
-Expected response:
+Expected health response:
 ```json
 {
   "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z"
+  "timestamp": "2024-01-01T00:00:00.000000"
 }
 ```
 
@@ -228,29 +237,29 @@ Execute the security test suite to verify all security controls are functioning 
 
 ```bash
 # Run all security tests
-npm run test:security
+pytest tests/security/ -v
 
-# Run with verbose output
-npm test -- --verbose tests/security/
+# Run all tests with verbose output
+pytest -v
 
 # Run with coverage report
-npm test -- --coverage --collectCoverageFrom='src/**/*.js'
+pytest --cov=src --cov-report=term-missing
 ```
 
 ### Security Test Categories
 
 | Test File | Description |
 |-----------|-------------|
-| `tests/security/headers.test.js` | Verifies all security headers are present and correctly configured |
-| `tests/security/rateLimit.test.js` | Tests rate limiting functionality and 429 responses |
-| `tests/security/cors.test.js` | Validates CORS policy enforcement |
-| `tests/security/validation.test.js` | Tests input validation and sanitization |
+| `tests/security/test_headers.py` | Verifies all security headers are present and correctly configured |
+| `tests/security/test_rate_limit.py` | Tests rate limiting configuration and behavior |
+| `tests/security/test_cors.py` | Validates CORS policy enforcement |
+| `tests/security/test_validation.py` | Tests input validation and sanitization |
 
 ### Manual Security Verification
 
 #### Check Security Headers
 ```bash
-curl -I https://localhost:3443/
+curl -I http://localhost:3000/api/
 ```
 
 Expected headers:
@@ -263,7 +272,7 @@ Expected headers:
 #### Test Rate Limiting
 ```bash
 # Send multiple requests to trigger rate limit
-for i in {1..15}; do curl -w "%{http_code}\n" -s -o /dev/null http://localhost:3000/api/test; done
+for i in {1..15}; do curl -w "%{http_code}\n" -s -o /dev/null http://localhost:3000/api/greeting; done
 ```
 
 #### Verify TLS Configuration
@@ -271,35 +280,22 @@ for i in {1..15}; do curl -w "%{http_code}\n" -s -o /dev/null http://localhost:3
 openssl s_client -connect localhost:3443 -tls1_2
 ```
 
-### Dependency Security Audit
-
-Check for known vulnerabilities in dependencies:
-
-```bash
-# Run security audit
-npm audit
-
-# Generate detailed JSON report
-npm audit --json > security-audit.json
-
-# Attempt automatic fixes
-npm audit fix
-```
-
 ## API Endpoints
 
-### Health Check
+### Health Check Endpoints
 
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
-| GET | `/health` | Application health status | Standard |
+| GET | `/api/health` | Application health status | Standard |
+| GET | `/api/health/ready` | Readiness probe | Standard |
+| GET | `/api/health/live` | Liveness probe | Standard |
+| GET | `/api/health/info` | Application info | Standard |
 
-**Response:**
+**Health Response:**
 ```json
 {
   "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 12345
+  "timestamp": "2024-01-01T00:00:00.000000"
 }
 ```
 
@@ -307,11 +303,11 @@ npm audit fix
 
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
-| GET | `/api/` | API root endpoint | Standard |
+| GET | `/api/` | API root endpoint with discovery info | Standard |
 | GET | `/api/greeting` | Returns "Good evening" greeting | Standard |
 
 All API routes are protected by:
-- Security headers (helmet.js)
+- Security headers
 - CORS policy
 - Rate limiting
 - Input validation (where applicable)
@@ -327,52 +323,50 @@ All API routes are protected by:
 {
   "success": true,
   "message": "Good evening",
-  "timestamp": "2024-01-01T00:00:00.000Z"
+  "timestamp": "2024-01-01T00:00:00.000000"
 }
 ```
 
 This endpoint is protected by the same security middleware stack as all other API routes, including:
-- **Helmet.js security headers** - CSP, X-Frame-Options, HSTS, etc.
+- **Security headers** - CSP, X-Frame-Options, HSTS, etc.
 - **CORS policy** - Origin validation based on configured whitelist
 - **Rate limiting** - Standard rate limits (100 requests per 15 minutes in production)
 
 ## Security Headers
 
-### Helmet.js Configuration
+### Security Headers Configuration
 
-This application uses helmet.js v8.1.0 to set the following security headers:
+This application applies security headers via Flask `after_request` hooks, equivalent to Helmet.js in Node.js:
 
 | Header | Value | Security Benefit |
 |--------|-------|------------------|
 | Content-Security-Policy | `default-src 'self'` | Prevents XSS and code injection attacks |
 | X-Frame-Options | `SAMEORIGIN` | Prevents clickjacking by blocking iframe embedding |
 | X-Content-Type-Options | `nosniff` | Prevents MIME-type sniffing attacks |
-| Strict-Transport-Security | `max-age=31536000; includeSubDomains` | Forces HTTPS for one year |
+| Strict-Transport-Security | `max-age=31536000; includeSubDomains; preload` | Forces HTTPS for one year |
 | Referrer-Policy | `no-referrer` | Prevents referrer information leakage |
 | X-Powered-By | Removed | Reduces server fingerprinting |
 | X-XSS-Protection | `0` | Disabled (modern browsers don't need it) |
+| X-DNS-Prefetch-Control | `off` | Prevents DNS prefetching |
+| X-Permitted-Cross-Domain-Policies | `none` | Prevents cross-domain content loading |
 
 ### Customizing Security Headers
 
-Security headers can be customized in `src/config/helmet.config.js`:
+Security headers can be customized in `src/config/helmet_config.py`:
 
-```javascript
-// Example: Adding a custom CSP directive
-export const helmetConfig = {
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"], // Adjust as needed
-      styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", "data:", "https:"],
-    },
-  },
-  strictTransportSecurity: {
-    maxAge: 31536000,
-    includeSubDomains: true,
-    preload: true,
-  },
-};
+```python
+# Example: Modifying CSP directives for production
+PRODUCTION_CSP_DIRECTIVES = {
+    "default-src": ["'self'"],
+    "script-src": ["'self'"],
+    "style-src": ["'self'"],
+    "img-src": ["'self'", "data:", "https:"],
+    "font-src": ["'self'"],
+    "connect-src": ["'self'"],
+    "frame-ancestors": ["'self'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'"],
+}
 ```
 
 ## TLS/SSL Certificate Setup
@@ -442,6 +436,7 @@ sudo certbot certonly --standalone -d yourdomain.com
 
 ```bash
 # .env.development
+FLASK_ENV=development
 NODE_ENV=development
 PORT=3000
 HTTPS_PORT=3443
@@ -450,19 +445,19 @@ RATE_LIMIT_WINDOW_MS=60000
 RATE_LIMIT_MAX=1000
 SSL_KEY_PATH=./certificates/key.pem
 SSL_CERT_PATH=./certificates/cert.pem
-TRUST_PROXY=false
 ```
 
 **Development Characteristics:**
 - Higher rate limits for testing
 - Localhost origins allowed
 - Self-signed certificates acceptable
-- Verbose logging enabled
+- Debug mode enabled with auto-reload
 
 ### Production Environment
 
 ```bash
 # .env.production
+FLASK_ENV=production
 NODE_ENV=production
 PORT=80
 HTTPS_PORT=443
@@ -471,14 +466,13 @@ RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX=100
 SSL_KEY_PATH=/etc/ssl/private/server.key
 SSL_CERT_PATH=/etc/ssl/certs/server.crt
-TRUST_PROXY=true
 ```
 
 **Production Characteristics:**
 - Strict rate limits enforced
 - Only production domains allowed
 - Valid TLS certificates required
-- Trust proxy enabled for load balancers
+- Debug mode disabled
 - Minimal logging (errors only)
 
 ### Environment Comparison
@@ -489,7 +483,7 @@ TRUST_PROXY=true
 | Rate Limit Max | 1000 requests | 100 requests |
 | CORS Origins | localhost | Production domains only |
 | TLS Certificates | Self-signed | CA-issued |
-| Trust Proxy | false | true |
+| Debug Mode | Enabled | Disabled |
 | Port | 3000/3443 | 80/443 |
 
 ## Troubleshooting
@@ -498,7 +492,7 @@ TRUST_PROXY=true
 
 #### Certificate Errors
 
-**Problem:** `ENOENT: no such file or directory` for SSL certificates
+**Problem:** `FileNotFoundError` for SSL certificates
 
 **Solution:** Ensure certificates exist and paths are correct:
 ```bash
@@ -528,7 +522,7 @@ RATE_LIMIT_MAX=1000
 
 #### Port Already in Use
 
-**Problem:** `EADDRINUSE: address already in use`
+**Problem:** `OSError: [Errno 98] Address already in use`
 
 **Solution:** Check and kill existing processes:
 ```bash
@@ -540,7 +534,7 @@ kill -9 <PID>
 
 Enable debug logging:
 ```bash
-DEBUG=express:* npm run dev
+FLASK_ENV=development FLASK_DEBUG=1 python -m src.app
 ```
 
 ## License
