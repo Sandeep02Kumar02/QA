@@ -15,6 +15,12 @@
  * 7. Error Handler - Centralized security-conscious error handling
  * 
  * @module src/index
+ * @see {@link ./config/cors.config.js} - CORS origin validator and corsOptions
+ * @see {@link ./config/helmet.config.js} - Helmet security headers (CSP, HSTS, etc.)
+ * @see {@link ./config/ssl.config.js} - TLS credential discovery and HTTPS options
+ * @see {@link ./middleware/rateLimiter.js} - generalLimiter, authLimiter, publicLimiter
+ * @see {@link ./middleware/errorHandler.js} - notFoundHandler, errorHandler
+ * @see {@link ./routes/index.js} - /api router and validateRequest re-export
  */
 
 import express from 'express';
@@ -37,17 +43,50 @@ import routes from './routes/index.js';
 
 /**
  * Express Application Instance
- * 
- * Core Express application configured with security middleware stack.
+ *
+ * Core Express application configured with the security middleware stack
+ * defined below. Mounted under `/api` and exported for tests and external
+ * orchestrators.
+ *
+ * @constant
  * @type {express.Application}
  */
 const app = express();
 
 /**
- * Environment Configuration
+ * True when the process is running in production mode.
+ *
+ * Determined by the `NODE_ENV` environment variable; any value other than
+ * the literal `'production'` (including `undefined`, `'development'`,
+ * `'test'`) leaves this `false`. Used to gate strict CORS, full HSTS,
+ * production CSP, trust-proxy, and minimal error verbosity.
+ *
+ * @constant
+ * @type {boolean}
  */
 const isProduction = process.env.NODE_ENV === 'production';
+
+/**
+ * HTTP listener port.
+ *
+ * Defaults to `3000` when the `PORT` environment variable is not set or is
+ * not a parseable integer. Parsed with radix 10.
+ *
+ * @constant
+ * @type {number}
+ */
 const PORT = parseInt(process.env.PORT || '3000', 10);
+
+/**
+ * HTTPS listener port.
+ *
+ * Defaults to `443` when the `HTTPS_PORT` environment variable is not set
+ * or is not a parseable integer. Used only when SSL credentials are
+ * available; see `startHttpsServer()`.
+ *
+ * @constant
+ * @type {number}
+ */
 const HTTPS_PORT = parseInt(process.env.HTTPS_PORT || '443', 10);
 
 // ============================================
@@ -169,6 +208,13 @@ app.use(errorHandler);
 
 /**
  * HTTP/HTTPS Server Instance Storage
+ *
+ * Stores active server instances after `startServer()` runs. Mutated by
+ * `startHttpServer()` (assigns `http`) and `startHttpsServer()` (assigns
+ * `https`); consumed by `setupGracefulShutdown()` to close in
+ * reverse-creation order — HTTPS first (to drain in-flight TLS sessions),
+ * then HTTP, then `process.exit(0)`.
+ *
  * @type {{ http: http.Server | null, https: https.Server | null }}
  */
 const servers = {
@@ -177,10 +223,21 @@ const servers = {
 };
 
 /**
- * Starts the HTTP server
- * 
- * @param {number} port - Port to listen on
- * @returns {http.Server} HTTP server instance
+ * Starts the HTTP server.
+ *
+ * Creates an `http.Server` wrapping the configured Express `app`, binds it
+ * to the supplied port, and logs a startup banner once `listen()` succeeds.
+ *
+ * @param {number} port - TCP port to bind the HTTP listener to (e.g., 3000)
+ * @returns {http.Server} Active `http.Server` instance, already listening on the requested port
+ * @throws {Error} Propagates `EADDRINUSE` if `port` is already bound, or `EACCES` if binding to a privileged port (<1024) without sufficient privileges
+ *
+ * @example
+ * // Start an HTTP listener on port 3000
+ * const server = startHttpServer(3000);
+ * // server.address() => { address: '::', family: 'IPv6', port: 3000 }
+ *
+ * @see {@link https://nodejs.org/docs/latest/api/http.html#httpcreateserveroptions-requestlistener}
  */
 const startHttpServer = (port) => {
   const server = http.createServer(app);
@@ -194,10 +251,30 @@ const startHttpServer = (port) => {
 };
 
 /**
- * Starts the HTTPS server with TLS configuration
- * 
- * @param {number} port - Port to listen on
- * @returns {https.Server | null} HTTPS server instance or null if SSL unavailable
+ * Starts the HTTPS server with TLS configuration.
+ *
+ * Loads TLS credentials via `getSSLCredentials()`, merges them with the
+ * baseline `sslConfig` (TLS 1.2+, secure cipher suite), creates an
+ * `https.Server` wrapping the configured Express `app`, and binds it to
+ * the supplied port.
+ *
+ * Returns `null` (without throwing) under two conditions so the process
+ * can degrade gracefully to HTTP-only mode:
+ *   1. `hasSSLCredentials()` is false (no `SSL_KEY_PATH`/`SSL_CERT_PATH` configured)
+ *   2. `getSSLCredentials()` returns `null` (the credential read failed)
+ * In both cases, a warning or error is logged but the process continues.
+ *
+ * @param {number} port - TCP port to bind the HTTPS listener to (e.g., 443)
+ * @returns {https.Server | null} Active `https.Server` instance, or `null` when SSL credentials are unavailable or unreadable
+ * @throws {Error} Propagates errors from credential parsing/TLS handshake misconfiguration, or `EADDRINUSE`/`EACCES` from `server.listen()`
+ *
+ * @example
+ * // Conditionally start HTTPS only when credentials are present
+ * const httpsServer = startHttpsServer(443);
+ * if (httpsServer) { console.log('HTTPS active'); }
+ *
+ * @see {@link ./config/ssl.config.js} - hasSSLCredentials() and getSSLCredentials()
+ * @see {@link https://nodejs.org/docs/latest/api/https.html#httpscreateserveroptions-requestlistener}
  */
 const startHttpsServer = (port) => {
   // Check if SSL credentials are available
@@ -231,10 +308,33 @@ const startHttpsServer = (port) => {
 };
 
 /**
- * Main server startup function
- * 
- * Starts HTTP server and optionally HTTPS server if credentials are available.
- * Implements graceful shutdown handling for clean server termination.
+ * Main server startup function.
+ *
+ * Coordinates application boot in three phases:
+ *   1. Always starts the HTTP listener (assigns to `servers.http`)
+ *   2. Conditionally starts the HTTPS listener when in production OR when
+ *      SSL credentials are available (assigns to `servers.https`)
+ *   3. Logs the effective runtime/security configuration banner and
+ *      registers signal handlers via `setupGracefulShutdown()`
+ *
+ * Side effects:
+ *   - Mutates the module-scoped `servers` holder
+ *   - Writes a multi-line startup banner to stdout
+ *   - Registers handlers for SIGTERM, SIGINT, uncaughtException, unhandledRejection
+ *
+ * The function does not throw — credential errors degrade gracefully to
+ * HTTP-only mode (see `startHttpsServer()`).
+ *
+ * @returns {void}
+ *
+ * @example
+ * // Boot the application explicitly (e.g., from a custom launcher)
+ * import { startServer } from './src/index.js';
+ * startServer();
+ *
+ * @see startHttpServer
+ * @see startHttpsServer
+ * @see setupGracefulShutdown
  */
 const startServer = () => {
   console.log('='.repeat(50));
@@ -272,10 +372,28 @@ const startServer = () => {
 };
 
 /**
- * Sets up graceful shutdown handlers for SIGTERM and SIGINT signals
- * 
- * Ensures all active connections are properly closed before server
- * termination, preventing data loss and connection issues.
+ * Registers process-level signal and error handlers for graceful shutdown.
+ *
+ * Installs four `process.on(...)` listeners. Three of them initiate the
+ * shutdown sequence (close HTTPS server first, close HTTP server second,
+ * `process.exit(0)`); the fourth logs only.
+ *
+ * Registered handlers:
+ *   - `SIGTERM`              → shutdown('SIGTERM')          [orchestrator stop]
+ *   - `SIGINT`  (Ctrl+C)     → shutdown('SIGINT')           [interactive stop]
+ *   - `uncaughtException`    → log error, shutdown('UNCAUGHT_EXCEPTION')
+ *   - `unhandledRejection`   → log warning only; does NOT exit (allows recovery)
+ *
+ * HTTPS is closed FIRST (before HTTP) so any in-flight TLS sessions can be
+ * drained; HTTP is closed second; then `process.exit(0)` is invoked.
+ *
+ * @returns {void}
+ *
+ * @example
+ * // Register process-level signal handlers (typically called by startServer)
+ * setupGracefulShutdown();
+ *
+ * @see {@link https://nodejs.org/docs/latest/api/process.html#signal-events}
  */
 const setupGracefulShutdown = () => {
   const shutdown = async (signal) => {
@@ -324,6 +442,19 @@ const setupGracefulShutdown = () => {
 
 // Start the server if this is the main module
 // This allows the app to be imported for testing without starting the server
+/**
+ * True when this module is the program entry point.
+ *
+ * Considered the main module when EITHER:
+ *   - `process.argv[1]` ends with `'index.js'` AND is not under
+ *     `node_modules` (direct execution via `node src/index.js`), OR
+ *   - The `START_SERVER` environment variable equals `'true'` (explicit
+ *     override for custom launcher scripts)
+ *
+ * @constant
+ * @type {boolean}
+ * @see {@link https://nodejs.org/docs/latest/api/process.html#processargv}
+ */
 const isMainModule = (
   // Direct execution via node src/index.js
   (process.argv[1]?.endsWith('index.js') && !process.argv[1]?.includes('node_modules')) ||
@@ -332,6 +463,17 @@ const isMainModule = (
 );
 
 // Don't auto-start in test environment or when explicitly disabled
+/**
+ * True when the server SHOULD auto-start under the current environment.
+ *
+ * Combines `isMainModule` with two suppression flags so tests and library
+ * consumers can `import` `app` without spinning up a network listener:
+ *   - `NODE_ENV === 'test'`     suppresses auto-start (Jest sets this implicitly)
+ *   - `NO_AUTO_START === 'true'` provides an explicit opt-out for embedders
+ *
+ * @constant
+ * @type {boolean}
+ */
 const shouldStart = isMainModule && 
                    process.env.NODE_ENV !== 'test' && 
                    process.env.NO_AUTO_START !== 'true';
@@ -341,4 +483,22 @@ if (shouldStart) {
 }
 
 // Export for testing and external usage
+/**
+ * Public exports for tests and external orchestrators.
+ *
+ * @exports app          The configured Express Application (used by Supertest in the test suite).
+ * @exports startServer  Programmatic boot function (invoked when NO_AUTO_START is set or by custom launchers).
+ *
+ * @example
+ * // In a test (Jest + Supertest):
+ * import { app } from '../../src/index.js';
+ * import request from 'supertest';
+ * await request(app).get('/api/health').expect(200);
+ *
+ * @example
+ * // In a custom launcher:
+ * import { startServer } from './src/index.js';
+ * process.env.NO_AUTO_START = 'true';
+ * startServer();
+ */
 export { app, startServer };
