@@ -6,18 +6,583 @@ Created by Blitzy
 
 ## Table of Contents
 
-- [Security Features](#security-features)
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Running the Application](#running-the-application)
+- [API Reference](#api-reference)
+- [Code Walkthrough](#code-walkthrough)
+- [Security Features](#security-features)
 - [Security Testing](#security-testing)
-- [API Endpoints](#api-endpoints)
 - [Security Headers](#security-headers)
 - [TLS/SSL Certificate Setup](#tlsssl-certificate-setup)
 - [Environment-Specific Configuration](#environment-specific-configuration)
+- [Deployment](#deployment)
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
+
+## Overview
+
+`secure-express-api` is a production-ready Node.js/Express.js API (v1.0.0, MIT-licensed) that demonstrates enterprise-grade security middleware composition. The project is organized as a single-process Node application whose security stack is layered in a deliberate order — IP-based rate limiting, CORS origin allowlisting, Helmet security headers, body parsing limits, route handlers, a 404 handler, and a centralized error handler — so each request passes through nine ordered middleware steps before it reaches a route handler (Source: `src/index.js:53–164`, `package.json`).
+
+Under the hood the application binds two Node listeners — an `http.Server` on `PORT` and, when SSL credentials are present, an `https.Server` on `HTTPS_PORT` — and registers signal handlers (`SIGTERM`, `SIGINT`, `uncaughtException`, `unhandledRejection`) for graceful shutdown (Source: `src/index.js:174–323`). The security toolkit is composed from the following well-known libraries: [`helmet`](https://helmetjs.github.io/) for HTTP security headers, [`cors`](https://www.npmjs.com/package/cors) for cross-origin policy, [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) for IP-based throttling, [`express-validator`](https://express-validator.github.io/docs/) for input validation, and Node's native `https` module for TLS 1.2+ encryption (Source: `package.json` dependencies).
+
+This README is the single authoritative reference for the project. It consolidates setup instructions, the full API surface, a deployment runbook, and an inline code walkthrough into one document so developers and operators can onboard, integrate, and operate the service without external context. The repository ships with a 140-test Jest + Supertest security regression suite under `tests/security/` that should be run after any change to confirm the security posture is preserved.
+
+## Architecture
+
+The application is structured as four cooperating layers: a bootstrap (`src/index.js`) that wires everything together, a set of pure-data **configuration modules** under `src/config/` that own all environment-driven defaults, **middleware modules** under `src/middleware/` that implement security-conscious request handling, and **routers** under `src/routes/` that expose the public HTTP surface. A request flows top-down through this stack: the client hits the listener, the request is throttled, validated against the CORS policy, decorated with security headers, parsed, dispatched to the matching router, and either returned to the client as a success response or forwarded to the centralized error handler if any middleware throws. When SSL credentials are present the application emits both an HTTP and an HTTPS listener; otherwise it falls back to HTTP-only mode for development convenience (Source: `src/index.js:202–252`).
+
+```mermaid
+graph TB
+    Client[HTTP/HTTPS Client] --> Bootstrap[src/index.js<br/>Express App]
+    Bootstrap --> RL[generalLimiter<br/>src/middleware/rateLimiter.js]
+    RL --> CORS[cors corsOptions<br/>src/config/cors.config.js]
+    CORS --> Helmet[helmet helmetConfig<br/>src/config/helmet.config.js]
+    Helmet --> Body[express.json + urlencoded]
+    Body --> Routes[/api router<br/>src/routes/index.js/]
+    Routes --> Health[/api/health router<br/>src/routes/health.routes.js/]
+    Routes --> NotFound[notFoundHandler]
+    NotFound --> ErrHandler[errorHandler<br/>src/middleware/errorHandler.js]
+```
+
+## Project Structure
+
+```text
+secure-express-api/
+├── .env.example                  # Environment variable template
+├── README.md                     # This file
+├── jest.config.js                # Jest test runner configuration
+├── package.json                  # npm manifest (dependencies, scripts, engines)
+├── package-lock.json             # Pinned dependency lockfile
+├── src/
+│   ├── index.js                  # Application entry point (HTTP/HTTPS bootstrap)
+│   ├── config/
+│   │   ├── cors.config.js        # CORS origin allowlist & options
+│   │   ├── helmet.config.js      # Helmet security header policy
+│   │   ├── rateLimit.config.js   # Rate-limit window/limit defaults
+│   │   └── ssl.config.js         # TLS/HTTPS options & certificate loading
+│   ├── middleware/
+│   │   ├── errorHandler.js       # Centralized error responses
+│   │   ├── rateLimiter.js        # Rate limiter middleware factory
+│   │   └── validator.js          # express-validator wrappers
+│   └── routes/
+│       ├── index.js              # /api router (root + mounts /health)
+│       └── health.routes.js      # /health, /ready, /live, /info probes
+└── tests/
+    └── security/                 # Jest + Supertest security regression suite
+```
+
+### Module Responsibilities
+
+| Module | Responsibility |
+|---|---|
+| `src/index.js` | Bootstraps Express, wires the security middleware pipeline (9 steps), starts HTTP/HTTPS listeners, registers signal handlers for graceful shutdown |
+| `src/config/cors.config.js` | Defines `corsOptions` and the dynamic origin validator |
+| `src/config/helmet.config.js` | Defines `helmetConfig` (CSP, HSTS, X-Frame-Options, etc.) |
+| `src/config/rateLimit.config.js` | Defines window/limit defaults and three rate-limit profiles |
+| `src/config/ssl.config.js` | Loads/validates TLS key+cert, returns `getHTTPSOptions()` |
+| `src/middleware/errorHandler.js` | Default `errorHandler` and `notFoundHandler`; standardizes error envelope |
+| `src/middleware/rateLimiter.js` | Exports `generalLimiter`, `authLimiter`, `publicLimiter`, `createCustomLimiter` |
+| `src/middleware/validator.js` | Exports `validateRequest` and validation/sanitization helpers |
+| `src/routes/index.js` | `/api` aggregator, exposes `GET /api`, mounts `/health` |
+| `src/routes/health.routes.js` | Liveness/readiness/info probes under `/api/health` |
+
+> **Note on filenames:** The application's main entry point is **`src/index.js`** (declared via `"main": "src/index.js"` in `package.json`). There is no file named `server.js` in this repository — references to "server.js" elsewhere should be read as `src/index.js`.
+
+## Prerequisites
+
+Before running this application, ensure you have the following installed:
+
+| Requirement | Version | Purpose |
+|-------------|---------|---------|
+| Node.js | 20.x LTS or higher | JavaScript runtime environment (matches `package.json` `engines.node` `>=20.0.0`) |
+| npm | 10.x or higher | Package manager (comes with Node.js) |
+| TLS Certificates | - | Required for HTTPS support (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup)) |
+| OpenSSL | Latest stable | Optional — generates self-signed development TLS certificates |
+
+### Verify Installation
+
+```bash
+# Check Node.js version
+node --version
+# Expected output: v20.x.x or higher
+
+# Check npm version
+npm --version
+# Expected output: 10.x.x or higher
+```
+
+## Installation
+
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd secure-express-api
+   ```
+
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
+
+3. **Copy environment configuration**
+   ```bash
+   cp .env.example .env
+   ```
+
+4. **Configure environment variables** (see [Configuration](#configuration))
+
+5. **Set up TLS certificates** (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup))
+
+6. **Verify installation**
+   ```bash
+   npm test -- --listTests | head
+   curl http://localhost:3000/api/health
+   ```
+
+### Installing Dependencies Manually
+
+If you need to install dependencies individually:
+
+```bash
+# Production dependencies
+npm install express@^4.21.0 helmet@^8.1.0 cors@^2.8.5 \
+  express-rate-limit@^8.2.1 express-validator@^7.3.1
+
+# Development dependencies
+npm install --save-dev jest@^29.7.0 supertest@^7.0.0 nodemon@^3.1.0
+```
+
+## Configuration
+
+Environment variables are loaded from `.env` (copy from `.env.example`). The canonical template is [`.env.example`](./.env.example). Variables are listed below in the order they are first read by the application.
+
+### Configuration Reference
+
+| Variable | Default | Description | Read in |
+|---|---|---|---|
+| `NODE_ENV` | `development` | Application environment (`development`, `production`, `test`). Production enables strict CORS, full HSTS, and minimal error verbosity. | `src/index.js` (`isProduction` constant) |
+| `PORT` | `3000` | HTTP server port | `src/index.js` (`PORT` constant) |
+| `HTTPS_PORT` | `443` | HTTPS server port | `src/index.js` (`HTTPS_PORT` constant) |
+| `SSL_KEY_PATH` | env-dependent (`./certificates/dev-key.pem` in dev / `/etc/ssl/private/server.key` in prod) | Path to TLS private key file (PEM). Must have `chmod 600` permissions. | `src/config/ssl.config.js` |
+| `SSL_CERT_PATH` | env-dependent (`./certificates/dev-cert.pem` in dev / `/etc/ssl/certs/server.crt` in prod) | Path to TLS certificate file (PEM) | `src/config/ssl.config.js` |
+| `CORS_ALLOWED_ORIGINS` | empty (production) / development defaults | Comma-separated list of allowed cross-origin URLs. In dev, common localhost ports are also allowed. | `src/config/cors.config.js` (`parseAllowedOrigins`, line ~62) |
+| `RATE_LIMIT_WINDOW_MS` | `60000` (dev) / `900000` (prod) | Rate-limit window in milliseconds | `src/config/rateLimit.config.js` (`getWindowMs`, line ~47) |
+| `RATE_LIMIT_MAX` | `1000` (dev) / `100` (prod) | Maximum requests per window per IP | `src/config/rateLimit.config.js` (`getLimit`, line ~63) |
+| `TRUST_PROXY` | `false` | When `true` (or in production), Express trusts `X-Forwarded-*` headers for client IP. **Only enable when behind a trusted reverse proxy** to prevent IP spoofing. | `src/index.js` (~line 64) |
+| `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 327–331) |
+| `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 335–337) |
+| `APP_VERSION` | unset | Fallback application version reported by `GET /api` and `GET /api/health/info` when `npm_package_version` is not injected. | `src/routes/index.js` (line 66), `src/routes/health.routes.js` (line 40) |
+| `RATE_LIMIT_WHITELIST` | unset | Reserved comma-separated list of IPs to skip rate limiting (consumed by skip helper). | `src/config/rateLimit.config.js` |
+
+### Example .env File
+
+```bash
+# Application Environment
+NODE_ENV=development
+PORT=3000
+HTTPS_PORT=3443
+
+# SSL/TLS Configuration
+SSL_KEY_PATH=./certificates/key.pem
+SSL_CERT_PATH=./certificates/cert.pem
+
+# CORS Configuration
+CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
+
+# Rate Limiting
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=100
+
+# Proxy Configuration
+TRUST_PROXY=false
+```
+
+For environment-specific guidance see the [Environment-Specific Configuration](#environment-specific-configuration) section.
+
+## Running the Application
+
+### Development Mode
+
+Start the application with auto-reload on file changes:
+
+```bash
+npm run dev
+```
+
+### Production Mode
+
+Start the application for production:
+
+```bash
+npm start
+```
+
+### Available npm Scripts
+
+| Script | Command | Description |
+|--------|---------|-------------|
+| `start` | `node src/index.js` | Start production server |
+| `dev` | `nodemon src/index.js` | Start development server with hot reload |
+| `test` | `jest` | Run all tests |
+| `test:security` | `jest tests/security` | Run security tests only |
+
+### Verifying the Server is Running
+
+After starting the application, verify it's running:
+
+```bash
+# Health check endpoint (HTTP)
+curl http://localhost:3000/api/health
+
+# Health check endpoint (HTTPS)
+curl -k https://localhost:3443/api/health
+```
+
+Expected response:
+```json
+{
+  "status": "healthy",
+  "timestamp": "2024-01-01T00:00:00.000Z"
+}
+```
+
+For the full API surface see the [API Reference](#api-reference) section. For production deployment workflows see [Deployment](#deployment).
+
+## API Reference
+
+### Conventions
+
+- All endpoints are mounted under `/api` because `src/index.js` mounts the router with `app.use('/api', routes)` (Source: `src/index.js:143`).
+- All responses are JSON with a leading `success` boolean (when applicable) or a `status` string (for health probes).
+- All timestamps use ISO 8601 (`new Date().toISOString()`).
+- Rate limits are applied via `generalLimiter` (default for `/api`) or `publicLimiter` (for `/api/health/*`).
+- All errors follow the centralized envelope from `src/middleware/errorHandler.js`.
+
+### Endpoints
+
+#### `GET /api`
+
+- **Description:** Returns API root information and endpoint discovery metadata
+- **Rate limit:** `generalLimiter` (100 req / 15 min in production)
+- **Source:** `src/routes/index.js` (line 62)
+- **Request:**
+
+```bash
+curl http://localhost:3000/api
+```
+
+- **Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Secure Express API",
+  "version": "1.0.0",
+  "timestamp": "2024-01-15T10:30:00.000Z",
+  "endpoints": {
+    "health": "/api/health",
+    "healthReady": "/api/health/ready",
+    "healthLive": "/api/health/live",
+    "healthInfo": "/api/health/info"
+  }
+}
+```
+
+#### `GET /api/health`
+
+- **Description:** Basic health check ("is the application running?")
+- **Rate limit:** `publicLimiter` (30 req / min, more permissive for monitoring)
+- **Source:** `src/routes/health.routes.js` (line 57)
+- **Request:**
+
+```bash
+curl http://localhost:3000/api/health
+```
+
+- **Response (200 OK):**
+
+```json
+{
+  "status": "healthy",
+  "timestamp": "2024-01-15T10:30:00.000Z"
+}
+```
+
+#### `GET /api/health/ready`
+
+- **Description:** Readiness probe — indicates whether the application is ready to handle traffic. Returns 503 when any check fails. Designed for Kubernetes `readinessProbe` and load-balancer health checks.
+- **Rate limit:** `publicLimiter`
+- **Source:** `src/routes/health.routes.js` (line 88)
+- **Request:**
+
+```bash
+curl http://localhost:3000/api/health/ready
+```
+
+- **Response when ready (200 OK):**
+
+```json
+{
+  "status": "ready",
+  "timestamp": "2024-01-15T10:30:00.000Z",
+  "checks": {
+    "server": "ok"
+  }
+}
+```
+
+- **Response when not ready (503 Service Unavailable):**
+
+```json
+{
+  "status": "not_ready",
+  "timestamp": "2024-01-15T10:30:00.000Z",
+  "checks": {
+    "server": "ok"
+  }
+}
+```
+
+> Add database, cache, or external-service checks to the `checks` map as needed (Source: `src/routes/health.routes.js:90–96`).
+
+#### `GET /api/health/live`
+
+- **Description:** Liveness probe — indicates whether the process is alive (not deadlocked). Always returns 200 if the event loop is responsive. Designed for Kubernetes `livenessProbe`.
+- **Rate limit:** `publicLimiter`
+- **Source:** `src/routes/health.routes.js` (line 133)
+- **Request:**
+
+```bash
+curl http://localhost:3000/api/health/live
+```
+
+- **Response (200 OK):**
+
+```json
+{
+  "status": "alive",
+  "timestamp": "2024-01-15T10:30:00.000Z",
+  "uptime": 12345.67
+}
+```
+
+#### `GET /api/health/info`
+
+- **Description:** Returns non-sensitive deployment metadata (version, environment, uptime, Node version)
+- **Rate limit:** `publicLimiter`
+- **Source:** `src/routes/health.routes.js` (line 150)
+- **Request:**
+
+```bash
+curl http://localhost:3000/api/health/info
+```
+
+- **Response (200 OK):**
+
+```json
+{
+  "status": "healthy",
+  "timestamp": "2024-01-15T10:30:00.000Z",
+  "version": "1.0.0",
+  "environment": "development",
+  "uptime": 12345.67,
+  "nodeVersion": "v20.x.x"
+}
+```
+
+### Rate Limit Profiles
+
+The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 64–136):
+
+| Profile | Window | Limit | Applied To | 429 Error Code |
+|---|---|---|---|---|
+| `generalLimiter` | 15 min (prod) / 1 min (dev) | 100 (prod) / 1000 (dev) | All `/api` routes (default) | `RATE_LIMIT_EXCEEDED` |
+| `authLimiter` | 15 min | 5 | Authentication endpoints (e.g., `/auth/login`) — not currently used by any built-in route, exposed for future routes | `AUTH_RATE_LIMIT_EXCEEDED` |
+| `publicLimiter` | 1 min | 30 | All `/api/health/*` routes | `PUBLIC_RATE_LIMIT_EXCEEDED` |
+
+When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js` lines 36–46):
+
+```json
+{
+  "success": false,
+  "message": "Too many requests, please try again later.",
+  "error": "RATE_LIMIT_EXCEEDED",
+  "type": "general",
+  "retryAfter": 42,
+  "limit": 100,
+  "remaining": 0,
+  "resetTime": "2024-01-15T10:45:00.000Z"
+}
+```
+
+The response includes `RateLimit-*` headers per [draft-8 of the IETF RateLimit header standard](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/).
+
+### Error Responses
+
+The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 22–120, function `formatErrorResponse`).
+
+**Base envelope:**
+
+```json
+{
+  "success": false,
+  "message": "<human-readable error description>",
+  "timestamp": "2024-01-15T10:30:00.000Z",
+  "path": "/api/...",
+  "method": "GET"
+}
+```
+
+**Specialized envelopes by error class:**
+
+| Error Class | Status | Distinguishing Fields | Example `error` Code |
+|---|---|---|---|
+| Validation (express-validator) | 400 | `errors: [...]` array of validator failures | n/a (envelope plus `errors`) |
+| Generic validation | 400 | `errors: [...]` array | n/a |
+| Rate limit | 429 | `error`, `retryAfter` | `RATE_LIMIT_EXCEEDED`, `AUTH_RATE_LIMIT_EXCEEDED`, `PUBLIC_RATE_LIMIT_EXCEEDED` |
+| CORS rejection | 4xx (typically 500 from Express) | message includes "CORS"; `error: "CORS_ERROR"` | `CORS_ERROR` |
+| Operational | from `err.status` | `error: err.code` | `OPERATIONAL_ERROR` (default) |
+| HTTP error (with `status`/`statusCode`) | as set | `error: HTTP_<status>` | e.g., `HTTP_404` |
+| 404 (`notFoundHandler`) | 404 | `error: "NOT_FOUND"` (where applicable) | `NOT_FOUND` |
+| Generic (development only) | 500 | extra `error` and `stack` fields | `Error` |
+| Generic (production) | 500 | minimal envelope (no stack) | n/a |
+
+> **Note:** In **production** mode, error envelopes are stripped of stack traces and overly specific messages to avoid information disclosure. In **development**, the envelope includes `stack` and the original `err.message` for debugging (Source: `src/middleware/errorHandler.js:108–119`).
+
+## Code Walkthrough
+
+This section provides an annotated tour of `src/index.js` and the modules it composes. Any change to the middleware order, the bootstrap, or the CORS validator MUST be accompanied by a corresponding update of the diagrams in this section so the documentation never drifts from the code.
+
+### Server Bootstrap (src/index.js)
+
+The bootstrap performs the following steps in order:
+
+1. Import `express`, `helmet`, `cors`, and Node's `http`/`https` modules.
+2. Import config modules (`corsOptions`, `helmetConfig`, `sslConfig`, `hasSSLCredentials`, `getSSLCredentials`).
+3. Import middleware (`generalLimiter`, `errorHandler`, `notFoundHandler`).
+4. Import `routes` from `./routes/index.js`.
+5. Create the Express `app` instance (Source: `src/index.js` line 44).
+6. Read environment: `isProduction`, `PORT`, `HTTPS_PORT` (Source: `src/index.js` lines 49–51).
+7. Apply the nine-step middleware stack (Source: `src/index.js` lines 53–164).
+8. Call `startServer()` if `shouldStart` is true (Source: `src/index.js` lines 327–340).
+
+```mermaid
+flowchart TD
+    Main[Main module entry] --> Gate{shouldStart?}
+    Gate -- no --> Export[export app, startServer]
+    Gate -- yes --> StartHttp[startHttpServer PORT]
+    StartHttp --> CheckSSL{hasSSLCredentials?}
+    CheckSSL -- yes --> StartHttps[startHttpsServer HTTPS_PORT]
+    CheckSSL -- no --> LogHttp[Log: HTTP-only mode]
+    StartHttps --> LogConfig[Log effective config]
+    LogHttp --> LogConfig
+    LogConfig --> Shutdown[setupGracefulShutdown]
+    Shutdown --> Wait[Listen for SIGTERM/SIGINT]
+    Wait --> CloseHttps[Close HTTPS first]
+    CloseHttps --> CloseHttp[Close HTTP]
+    CloseHttp --> Exit[process.exit 0]
+```
+
+The auto-start gate distinguishes direct execution (`node src/index.js`) from imports (tests, embedders) so the same module is safe to require without unwanted side-effects (Source: `src/index.js:327–340`):
+
+```javascript
+const isMainModule = (process.argv[1]?.endsWith('index.js') && !process.argv[1]?.includes('node_modules')) || process.env.START_SERVER === 'true';
+const shouldStart = isMainModule && process.env.NODE_ENV !== 'test' && process.env.NO_AUTO_START !== 'true';
+if (shouldStart) { startServer(); }
+```
+
+### Middleware Pipeline
+
+The nine-step pipeline in `src/index.js` is applied in the order below; each step is a separate `app.use(...)` call so the order is fixed and auditable (Source: `src/index.js:53–164`):
+
+| Step | Middleware | Source line | Purpose |
+|---|---|---|---|
+| 1 | `app.set('trust proxy', 1)` (conditional) | ~64 | Accurate client IP behind reverse proxies |
+| 2 | `generalLimiter` | ~79 | IP-based throttling (DoS/brute-force protection) |
+| 3 | `cors(corsOptions)` | ~93 | Origin allowlist enforcement |
+| 4 | `helmet(helmetConfig)` | ~109 | CSP, HSTS, X-Frame-Options, etc. |
+| 5 | `express.json({ strict: true, limit: '100kb' })` | ~117 | JSON body parsing with size limit |
+| 6 | `express.urlencoded({ extended: false, limit: '100kb' })` | ~128 | URL-encoded form parsing |
+| 7 | `app.use('/api', routes)` | ~143 | Mount API router |
+| 8 | `notFoundHandler` | ~151 | 404 envelope |
+| 9 | `errorHandler` | ~164 | Centralized error responses |
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant L as generalLimiter
+    participant CO as cors
+    participant H as helmet
+    participant B as bodyParser
+    participant R as router
+    participant E as errorHandler
+    C->>L: HTTP request
+    L->>CO: pass (or 429)
+    CO->>H: pass (or CORS error)
+    H->>B: pass (sets sec headers)
+    B->>R: pass (parsed body)
+    R->>C: 200/2xx response
+    R->>E: forwards thrown errors
+    E->>C: JSON error envelope
+```
+
+### CORS Origin Validation
+
+The CORS middleware uses a dynamic origin validator (Source: `src/config/cors.config.js` line 127, function `originValidator`) with the following decision logic:
+
+- Requests without an `Origin` header are allowed (same-origin, server-to-server, curl, Postman).
+- Origins in the configured allowlist are allowed.
+- In development, any localhost/127.0.0.1 origin matching `^https?://(localhost|127.0.0.1)(:\d+)?$` is also allowed.
+- All other origins are rejected with a CORS error that propagates to `errorHandler`.
+
+```mermaid
+flowchart TD
+    Req[Incoming request] --> HasOrigin{Origin header present?}
+    HasOrigin -- no --> Allow[Allow: same-origin or non-browser]
+    HasOrigin -- yes --> InList{Origin in allowlist?}
+    InList -- yes --> Allow
+    InList -- no --> IsDev{Development mode?}
+    IsDev -- yes --> Localhost{Matches localhost regex?}
+    Localhost -- yes --> Allow
+    Localhost -- no --> Reject[Reject with CORS error]
+    IsDev -- no --> Reject
+```
+
+### Helmet Security Headers
+
+The `helmetConfig` object configures Helmet to apply Content-Security-Policy (CSP), Strict-Transport-Security (HSTS), `X-Frame-Options: SAMEORIGIN` (frameguard), `X-Content-Type-Options: nosniff` (contentTypeOptions), `Referrer-Policy: no-referrer`, and to remove the `X-Powered-By` header (Source: `src/config/helmet.config.js:103–245`). The CSP directives differ slightly between development and production: development is more permissive (`'unsafe-inline'`, `'unsafe-eval'`, `ws:`/`wss:` connect sources, `blob:` workers) so hot-reload tools can operate, while production tightens these and adds `upgradeInsecureRequests` (Source: `src/config/helmet.config.js:37–78`). For the full header table see the [Security Headers](#security-headers) section below.
+
+### Rate Limiting Profiles
+
+`src/middleware/rateLimiter.js` exports three preconfigured limiters and one factory:
+
+- **`generalLimiter`** — applied globally to `/api` (Source: `src/middleware/rateLimiter.js:64`).
+- **`authLimiter`** — strict 5-per-15-min limiter for authentication endpoints; not yet wired to any route, available for future use (Source: `src/middleware/rateLimiter.js:88`).
+- **`publicLimiter`** — applied to all `/api/health/*` routes (Source: `src/middleware/rateLimiter.js:122`, mounted in `src/routes/health.routes.js:34`).
+- **`createCustomLimiter(options)`** — factory that returns a new limiter with a caller-supplied `windowMs`, `limit`, `message`, `type`, and optional `skip` function (Source: `src/middleware/rateLimiter.js:164`).
+
+For limit values and 429 response shapes see the [Rate Limit Profiles](#rate-limit-profiles) table above.
+
+### Input Validation
+
+`src/middleware/validator.js` exports `validateRequest` (the gate that converts pending `express-validator` errors into a 400 response) plus per-type chain factories (`validateString`, `validateEmail`, `validateInteger`, `validateBoolean`, `validateId`) and sanitizers (`sanitizeString`, `sanitizeHtml`, `sanitizeArray`). A typical usage pattern is (Source: `src/routes/index.js:107–113`):
+
+```javascript
+router.post('/users',
+  validateString('name', { min: 1, max: 100 }), validateEmail('email'),
+  validateRequest, userController.createUser);
+```
+
+After `validateRequest` succeeds, `req.validatedData` contains only the validated and sanitized fields, eliminating accidental use of unvalidated input (Source: `src/middleware/validator.js:32–52`).
+
+### Error Handling
+
+The centralized `errorHandler` (default export of `src/middleware/errorHandler.js`) is the last middleware in the stack and produces the JSON envelope documented in [API Reference → Error Responses](#error-responses). It logs every error with request metadata via `logError`, sanitizes 5xx responses in production to prevent information disclosure, and removes the `X-Powered-By` header on every error response (Source: `src/middleware/errorHandler.js:175–203`). The companion `notFoundHandler` is registered just before `errorHandler` and converts unmatched routes into a 404 operational error that flows through the same pipeline (Source: `src/middleware/errorHandler.js:221–226`). In production, the envelope omits `stack` and overly specific `err.message` values to avoid leaking implementation details.
 
 ## Security Features
 
@@ -54,171 +619,6 @@ This application implements a comprehensive security middleware stack following 
 - Configurable certificate paths
 - Automatic HTTP to HTTPS redirect option
 - Modern cipher suite support
-
-## Prerequisites
-
-Before running this application, ensure you have the following installed:
-
-| Requirement | Version | Purpose |
-|-------------|---------|---------|
-| Node.js | 20.x LTS or higher | JavaScript runtime environment |
-| npm | 10.x or higher | Package manager (comes with Node.js) |
-| TLS Certificates | - | Required for HTTPS support (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup)) |
-
-### Verify Installation
-
-```bash
-# Check Node.js version
-node --version
-# Expected output: v20.x.x or higher
-
-# Check npm version
-npm --version
-# Expected output: 10.x.x or higher
-```
-
-## Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd secure-express-api
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
-3. **Copy environment configuration**
-   ```bash
-   cp .env.example .env
-   ```
-
-4. **Configure environment variables** (see [Configuration](#configuration))
-
-5. **Set up TLS certificates** (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup))
-
-### Installing Dependencies Manually
-
-If you need to install dependencies individually:
-
-```bash
-# Production dependencies
-npm install express@^4.21.0 helmet@^8.1.0 cors@^2.8.5 \
-  express-rate-limit@^8.2.1 express-validator@^7.3.1
-
-# Development dependencies
-npm install --save-dev jest@^29.7.0 supertest@^7.0.0 nodemon@^3.1.0
-```
-
-## Configuration
-
-Create a `.env` file in the project root with the following environment variables:
-
-### Required Environment Variables
-
-| Variable | Description | Example Value |
-|----------|-------------|---------------|
-| `NODE_ENV` | Application environment | `development` or `production` |
-| `PORT` | HTTP server port | `3000` |
-| `HTTPS_PORT` | HTTPS server port | `443` or `3443` |
-
-### SSL/TLS Configuration
-
-| Variable | Description | Example Value |
-|----------|-------------|---------------|
-| `SSL_KEY_PATH` | Path to private key file | `./certificates/key.pem` |
-| `SSL_CERT_PATH` | Path to certificate file | `./certificates/cert.pem` |
-
-### CORS Configuration
-
-| Variable | Description | Example Value |
-|----------|-------------|---------------|
-| `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed origins | `https://example.com,https://app.example.com` |
-
-### Rate Limiting Configuration
-
-| Variable | Description | Example Value |
-|----------|-------------|---------------|
-| `RATE_LIMIT_WINDOW_MS` | Time window in milliseconds | `900000` (15 minutes) |
-| `RATE_LIMIT_MAX` | Maximum requests per window | `100` |
-
-### Proxy Configuration
-
-| Variable | Description | Example Value |
-|----------|-------------|---------------|
-| `TRUST_PROXY` | Enable if behind reverse proxy | `true` or `false` |
-
-### Example .env File
-
-```bash
-# Application Environment
-NODE_ENV=development
-PORT=3000
-HTTPS_PORT=3443
-
-# SSL/TLS Configuration
-SSL_KEY_PATH=./certificates/key.pem
-SSL_CERT_PATH=./certificates/cert.pem
-
-# CORS Configuration
-CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
-
-# Rate Limiting
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX=100
-
-# Proxy Configuration
-TRUST_PROXY=false
-```
-
-## Running the Application
-
-### Development Mode
-
-Start the application with auto-reload on file changes:
-
-```bash
-npm run dev
-```
-
-### Production Mode
-
-Start the application for production:
-
-```bash
-npm start
-```
-
-### Available npm Scripts
-
-| Script | Command | Description |
-|--------|---------|-------------|
-| `start` | `node src/index.js` | Start production server |
-| `dev` | `nodemon src/index.js` | Start development server with hot reload |
-| `test` | `jest` | Run all tests |
-| `test:security` | `jest tests/security` | Run security tests only |
-
-### Verifying the Server is Running
-
-After starting the application, verify it's running:
-
-```bash
-# Health check endpoint (HTTP)
-curl http://localhost:3000/health
-
-# Health check endpoint (HTTPS)
-curl -k https://localhost:3443/health
-```
-
-Expected response:
-```json
-{
-  "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z"
-}
-```
 
 ## Security Testing
 
@@ -285,35 +685,6 @@ npm audit --json > security-audit.json
 # Attempt automatic fixes
 npm audit fix
 ```
-
-## API Endpoints
-
-### Health Check
-
-| Method | Endpoint | Description | Rate Limit |
-|--------|----------|-------------|------------|
-| GET | `/health` | Application health status | Standard |
-
-**Response:**
-```json
-{
-  "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 12345
-}
-```
-
-### API Routes
-
-| Method | Endpoint | Description | Rate Limit |
-|--------|----------|-------------|------------|
-| GET | `/api/` | API root endpoint | Standard |
-
-All API routes are protected by:
-- Security headers (helmet.js)
-- CORS policy
-- Rate limiting
-- Input validation (where applicable)
 
 ## Security Headers
 
@@ -471,6 +842,126 @@ TRUST_PROXY=true
 | Trust Proxy | false | true |
 | Port | 3000/3443 | 80/443 |
 
+## Deployment
+
+This repository ships without Docker images, Kubernetes manifests, or CI/CD pipelines, so deployment is performed manually against any Node.js 20+ host (bare-metal, VM, or container). The workflow below covers production hardening, certificate provisioning, reverse-proxy integration, signal handling, and post-deploy smoke tests so an operator can take a fresh host from "empty" to "serving production traffic" using only the artifacts in this repository.
+
+### Pre-Deployment Checklist
+
+- [ ] All production URLs use HTTPS
+- [ ] SSL certificates obtained from a trusted CA (Let's Encrypt or commercial)
+- [ ] Private key permissions set to `chmod 600`
+- [ ] `.env` is in `.gitignore` (verify before deploy)
+- [ ] Rate limits sized for expected production traffic
+- [ ] CORS origins explicitly whitelisted for production hostnames only
+- [ ] `TRUST_PROXY=true` set if behind reverse proxy / load balancer
+- [ ] `NODE_ENV=production` set
+- [ ] Security tests pass: `npm run test:security`
+- [ ] `npm audit` reports zero vulnerabilities
+
+### Production Environment Variables
+
+The recommended values for a production deployment are (see also the production profile in [Environment-Specific Configuration](#environment-specific-configuration)):
+
+```bash
+NODE_ENV=production
+PORT=80
+HTTPS_PORT=443
+CORS_ALLOWED_ORIGINS=https://example.com,https://app.example.com
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=100
+SSL_KEY_PATH=/etc/ssl/private/server.key
+SSL_CERT_PATH=/etc/ssl/certs/server.crt
+TRUST_PROXY=true
+```
+
+For the full set of environment variables consumed by the application, see the [Configuration Reference](#configuration) table above.
+
+### TLS Certificate Provisioning
+
+There are three certificate provisioning paths; the [TLS/SSL Certificate Setup](#tlsssl-certificate-setup) section above contains the full commands for each.
+
+1. **Self-signed (development only)** — `openssl req -x509 -newkey rsa:4096 -keyout certificates/key.pem -out certificates/cert.pem -days 365 -nodes -subj "/CN=localhost/O=Development/C=US"`. Browsers and clients will reject these in production; use only for local development.
+2. **Let's Encrypt (free, automated)** — `sudo certbot certonly --standalone -d yourdomain.com`, then point `SSL_KEY_PATH` and `SSL_CERT_PATH` at `/etc/letsencrypt/live/yourdomain.com/privkey.pem` and `/etc/letsencrypt/live/yourdomain.com/fullchain.pem` respectively.
+3. **Commercial CA** — generate a CSR with `openssl req -new -newkey rsa:2048 -nodes -keyout certificates/server.key -out certificates/server.csr`, submit the CSR to your CA, download the issued certificate (and any intermediate chain), and install both files at the locations referenced by `SSL_KEY_PATH` and `SSL_CERT_PATH`.
+
+> **Renewal:** Let's Encrypt certificates expire every 90 days; configure `certbot renew` via cron (`0 3 * * * /usr/bin/certbot renew --quiet`) or a systemd timer to keep them current. Reload the application after each renewal so it picks up the new credentials.
+
+### Reverse Proxy Configuration
+
+When running behind a reverse proxy or load balancer (nginx, AWS ALB, Cloudflare, etc.), set `TRUST_PROXY=true` so Express trusts the `X-Forwarded-*` headers (Source: `src/index.js` ~line 64). Without this:
+
+- `req.ip` returns the proxy's IP, not the real client's, so `express-rate-limit` throttles all requests to the same upstream and effectively bans every legitimate user.
+- Logs report the proxy IP instead of the client IP, blinding incident response.
+
+> **Warning:** Setting `TRUST_PROXY=true` when the application is *not* behind a real proxy enables IP spoofing — an attacker can forge `X-Forwarded-For: 1.2.3.4` and bypass rate limits or pollute logs. Enable it only when an upstream proxy actually rewrites the header.
+
+A minimal nginx server block:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name yourdomain.com;
+
+    ssl_certificate     /etc/letsencrypt/live/yourdomain.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/yourdomain.com/privkey.pem;
+
+    location / {
+        proxy_pass         http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### Process Management & Signal Handling
+
+`setupGracefulShutdown()` registers four handlers (Source: `src/index.js:308–321`):
+
+| Signal / Event | Action | Source line |
+|---|---|---|
+| `SIGTERM` | Initiate graceful shutdown (close HTTPS first, then HTTP, then `process.exit(0)`) | ~309 |
+| `SIGINT` (Ctrl+C) | Same as SIGTERM | ~310 |
+| `uncaughtException` | Log error, then initiate graceful shutdown via `'UNCAUGHT_EXCEPTION'` reason | ~313–316 |
+| `unhandledRejection` | Log error; **does not exit** (allows recovery) | ~319–322 |
+
+To benefit from this behavior in production:
+
+- Use a supervisor that restarts the process on exit — **systemd** (`Restart=always`), **PM2** (`pm2 start src/index.js --name secure-express-api`), or a container orchestrator (Kubernetes, ECS, Nomad).
+- Configure the supervisor to send **`SIGTERM`** (not `SIGKILL`) for shutdown so the application can drain connections. Kubernetes does this by default; systemd uses `KillSignal=SIGTERM` (the default) and a generous `TimeoutStopSec=`.
+- Allow enough grace time for in-flight requests to complete; a typical value is 30 seconds.
+
+### Manual Deployment Workflow
+
+1. SSH to the production host.
+2. Pull the latest code: `git pull origin main`.
+3. Install production dependencies only: `npm ci --production`.
+4. Validate `.env` against the [Configuration Reference](#configuration) table; ensure secrets have the correct file permissions.
+5. Verify TLS certificates exist at `SSL_KEY_PATH` and `SSL_CERT_PATH` and have correct permissions (`chmod 600` on the key, `chmod 644` on the cert).
+6. Restart the service via your supervisor (`sudo systemctl restart secure-express-api`, `pm2 reload secure-express-api`, or `kubectl rollout restart deployment/secure-express-api`).
+7. Run the post-deployment verification commands below.
+
+### Post-Deployment Verification
+
+```bash
+# Liveness — must return 200 with status "alive"
+curl -fsS https://yourdomain.com/api/health/live
+
+# Readiness — must return 200 with status "ready"
+curl -fsS https://yourdomain.com/api/health/ready
+
+# Verify TLS configuration
+openssl s_client -connect yourdomain.com:443 -tls1_2 -servername yourdomain.com < /dev/null
+
+# Verify security headers
+curl -I https://yourdomain.com/api/health
+```
+
+If any of these commands fail, consult the [Troubleshooting](#troubleshooting) section and roll back by restarting the previous version of the service before debugging further.
+
 ## Troubleshooting
 
 ### Common Issues
@@ -514,6 +1005,26 @@ RATE_LIMIT_MAX=1000
 lsof -i :3000
 kill -9 <PID>
 ```
+
+### Deployment-Specific Issues
+
+#### Reverse Proxy / Wrong Client IP in Rate Limit
+
+**Problem:** All requests appear to come from the same IP (the proxy's), causing rate-limit blocks for everyone.
+
+**Solution:** Set `TRUST_PROXY=true` in `.env` AND ensure your proxy sends `X-Forwarded-For` correctly (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in nginx). See [Reverse Proxy Configuration](#reverse-proxy-configuration) for a complete example.
+
+#### Missing CA Certificate Chain
+
+**Problem:** Browsers/clients reject the TLS connection with `unable to get local issuer certificate`.
+
+**Solution:** Use the **fullchain** PEM (intermediate + leaf) for `SSL_CERT_PATH`, not the leaf certificate alone. With Let's Encrypt this is `fullchain.pem` (not `cert.pem`).
+
+#### Signal Handling Timeouts
+
+**Problem:** Process is killed before graceful shutdown completes.
+
+**Solution:** Increase your supervisor's `TimeoutStopSec` (systemd) or `terminationGracePeriodSeconds` (Kubernetes) / `kill_timeout` (PM2) above the longest expected request latency. Send `SIGTERM` first, escalate to `SIGKILL` only after the grace period.
 
 ### Debug Mode
 
