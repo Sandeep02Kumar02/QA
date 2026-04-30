@@ -228,8 +228,8 @@ npm start
 |--------|---------|-------------|
 | `start` | `node src/index.js` | Start production server |
 | `dev` | `nodemon src/index.js` | Start development server with hot reload |
-| `test` | `jest` | Run all tests |
-| `test:security` | `jest tests/security` | Run security tests only |
+| `test` | `NODE_OPTIONS='--experimental-vm-modules' jest` | Run all tests |
+| `test:security` | `NODE_OPTIONS='--experimental-vm-modules' jest tests/security` | Run security tests only |
 
 ### Verifying the Server is Running
 
