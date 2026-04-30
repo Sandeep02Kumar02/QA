@@ -54,6 +54,27 @@ import routes from './routes/index.js';
 const app = express();
 
 /**
+ * Disable the default `X-Powered-By: Express` response header at the
+ * application level.
+ *
+ * Express sets `X-Powered-By: Express` on every response by default. Helmet's
+ * `hidePoweredBy: true` option (see `src/config/helmet.config.js`) also
+ * removes this header, but only on responses that flow through the helmet
+ * middleware. The CORS middleware short-circuits OPTIONS preflight requests
+ * with a direct 200 response *before* helmet runs, so without this call the
+ * `X-Powered-By: Express` header would leak on every CORS preflight response.
+ *
+ * Disabling the header globally via `app.disable()` removes it from every
+ * response — regular GET/POST/PUT/DELETE/PATCH responses *and* CORS preflight
+ * (OPTIONS) responses — so the README "Security Headers" claim that
+ * `X-Powered-By` is removed remains accurate on every response shape.
+ *
+ * @see {@link https://expressjs.com/en/advanced/best-practice-security.html#at-a-minimum-disable-x-powered-by-header}
+ * @see {@link ./config/helmet.config.js} hidePoweredBy: true
+ */
+app.disable('x-powered-by');
+
+/**
  * True when the process is running in production mode.
  *
  * Determined by the `NODE_ENV` environment variable; any value other than
