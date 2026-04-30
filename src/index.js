@@ -216,6 +216,7 @@ app.use(errorHandler);
  * first (to drain in-flight TLS sessions), then HTTP, then
  * `process.exit(0)`.
  *
+ * @constant
  * @type {{ http: http.Server | null, https: https.Server | null }}
  */
 const servers = {
