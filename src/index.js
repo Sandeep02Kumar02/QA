@@ -209,11 +209,12 @@ app.use(errorHandler);
 /**
  * HTTP/HTTPS Server Instance Storage
  *
- * Stores active server instances after `startServer()` runs. Mutated by
- * `startHttpServer()` (assigns `http`) and `startHttpsServer()` (assigns
- * `https`); consumed by `setupGracefulShutdown()` to close in
- * reverse-creation order — HTTPS first (to drain in-flight TLS sessions),
- * then HTTP, then `process.exit(0)`.
+ * Stores active server instances after `startServer()` runs. Assigned by
+ * `startServer()` from the return values of `startHttpServer()` (`http`
+ * field) and `startHttpsServer()` (`https` field); consumed by
+ * `setupGracefulShutdown()` to close in reverse-creation order — HTTPS
+ * first (to drain in-flight TLS sessions), then HTTP, then
+ * `process.exit(0)`.
  *
  * @type {{ http: http.Server | null, https: https.Server | null }}
  */

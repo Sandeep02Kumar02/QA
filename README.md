@@ -26,15 +26,15 @@ Created by Blitzy
 
 ## Overview
 
-`secure-express-api` is a production-ready Node.js/Express.js API (v1.0.0, MIT-licensed) that demonstrates enterprise-grade security middleware composition. The project is organized as a single-process Node application whose security stack is layered in a deliberate order — IP-based rate limiting, CORS origin allowlisting, Helmet security headers, body parsing limits, route handlers, a 404 handler, and a centralized error handler — so each request passes through nine ordered middleware steps before it reaches a route handler (Source: `src/index.js:53–164`, `package.json`).
+`secure-express-api` is a production-ready Node.js/Express.js API (v1.0.0, MIT-licensed) that demonstrates enterprise-grade security middleware composition. The project is organized as a single-process Node application whose security stack is layered in a deliberate order — IP-based rate limiting, CORS origin allowlisting, Helmet security headers, body parsing limits, route handlers, a 404 handler, and a centralized error handler — so each request passes through nine ordered middleware steps before it reaches a route handler (Source: `src/index.js:92–203`, `package.json`).
 
-Under the hood the application binds two Node listeners — an `http.Server` on `PORT` and, when SSL credentials are present, an `https.Server` on `HTTPS_PORT` — and registers signal handlers (`SIGTERM`, `SIGINT`, `uncaughtException`, `unhandledRejection`) for graceful shutdown (Source: `src/index.js:174–323`). The security toolkit is composed from the following well-known libraries: [`helmet`](https://helmetjs.github.io/) for HTTP security headers, [`cors`](https://www.npmjs.com/package/cors) for cross-origin policy, [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) for IP-based throttling, [`express-validator`](https://express-validator.github.io/docs/) for input validation, and Node's native `https` module for TLS 1.2+ encryption (Source: `package.json` dependencies).
+Under the hood the application binds two Node listeners — an `http.Server` on `PORT` and, when SSL credentials are present, an `https.Server` on `HTTPS_PORT` — and registers signal handlers (`SIGTERM`, `SIGINT`, `uncaughtException`, `unhandledRejection`) for graceful shutdown (Source: `src/index.js:221–442`). The security toolkit is composed from the following well-known libraries: [`helmet`](https://helmetjs.github.io/) for HTTP security headers, [`cors`](https://www.npmjs.com/package/cors) for cross-origin policy, [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) for IP-based throttling, [`express-validator`](https://express-validator.github.io/docs/) for input validation, and Node's native `https` module for TLS 1.2+ encryption (Source: `package.json` dependencies).
 
 This README is the single authoritative reference for the project. It consolidates setup instructions, the full API surface, a deployment runbook, and an inline code walkthrough into one document so developers and operators can onboard, integrate, and operate the service without external context. The repository ships with a 140-test Jest + Supertest security regression suite under `tests/security/` that should be run after any change to confirm the security posture is preserved.
 
 ## Architecture
 
-The application is structured as four cooperating layers: a bootstrap (`src/index.js`) that wires everything together, a set of pure-data **configuration modules** under `src/config/` that own all environment-driven defaults, **middleware modules** under `src/middleware/` that implement security-conscious request handling, and **routers** under `src/routes/` that expose the public HTTP surface. A request flows top-down through this stack: the client hits the listener, the request is throttled, validated against the CORS policy, decorated with security headers, parsed, dispatched to the matching router, and either returned to the client as a success response or forwarded to the centralized error handler if any middleware throws. When SSL credentials are present the application emits both an HTTP and an HTTPS listener; otherwise it falls back to HTTP-only mode for development convenience (Source: `src/index.js:202–252`).
+The application is structured as four cooperating layers: a bootstrap (`src/index.js`) that wires everything together, a set of pure-data **configuration modules** under `src/config/` that own all environment-driven defaults, **middleware modules** under `src/middleware/` that implement security-conscious request handling, and **routers** under `src/routes/` that expose the public HTTP surface. A request flows top-down through this stack: the client hits the listener, the request is throttled, validated against the CORS policy, decorated with security headers, parsed, dispatched to the matching router, and either returned to the client as a success response or forwarded to the centralized error handler if any middleware throws. When SSL credentials are present the application emits both an HTTP and an HTTPS listener; otherwise it falls back to HTTP-only mode for development convenience (Source: `src/index.js:340–373`).
 
 ```mermaid
 graph TB
@@ -173,9 +173,9 @@ Environment variables are loaded from `.env` (copy from `.env.example`). The can
 | `CORS_ALLOWED_ORIGINS` | empty (production) / development defaults | Comma-separated list of allowed cross-origin URLs. In dev, common localhost ports are also allowed. | `src/config/cors.config.js` (`parseAllowedOrigins`, line ~62) |
 | `RATE_LIMIT_WINDOW_MS` | `60000` (dev) / `900000` (prod) | Rate-limit window in milliseconds | `src/config/rateLimit.config.js` (`getWindowMs`, line ~47) |
 | `RATE_LIMIT_MAX` | `1000` (dev) / `100` (prod) | Maximum requests per window per IP | `src/config/rateLimit.config.js` (`getLimit`, line ~63) |
-| `TRUST_PROXY` | `false` | When `true` (or in production), Express trusts `X-Forwarded-*` headers for client IP. **Only enable when behind a trusted reverse proxy** to prevent IP spoofing. | `src/index.js` (~line 64) |
-| `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 327–331) |
-| `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 335–337) |
+| `TRUST_PROXY` | `false` | When `true` (or in production), Express trusts `X-Forwarded-*` headers for client IP. **Only enable when behind a trusted reverse proxy** to prevent IP spoofing. | `src/index.js` (~line 103) |
+| `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 459–464) |
+| `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 478–480) |
 | `APP_VERSION` | unset | Fallback application version reported by `GET /api` and `GET /api/health/info` when `npm_package_version` is not injected. | `src/routes/index.js` (line 66), `src/routes/health.routes.js` (line 40) |
 | `RATE_LIMIT_WHITELIST` | unset | Reserved comma-separated list of IPs to skip rate limiting (consumed by skip helper). | `src/config/rateLimit.config.js` |
 
@@ -257,7 +257,7 @@ For the full API surface see the [API Reference](#api-reference) section. For pr
 
 ### Conventions
 
-- All endpoints are mounted under `/api` because `src/index.js` mounts the router with `app.use('/api', routes)` (Source: `src/index.js:143`).
+- All endpoints are mounted under `/api` because `src/index.js` mounts the router with `app.use('/api', routes)` (Source: `src/index.js:182`).
 - All responses are JSON with a leading `success` boolean (when applicable) or a `status` string (for health probes).
 - All timestamps use ISO 8601 (`new Date().toISOString()`).
 - Rate limits are applied via `generalLimiter` (default for `/api`) or `publicLimiter` (for `/api/health/*`).
@@ -467,10 +467,10 @@ The bootstrap performs the following steps in order:
 2. Import config modules (`corsOptions`, `helmetConfig`, `sslConfig`, `hasSSLCredentials`, `getSSLCredentials`).
 3. Import middleware (`generalLimiter`, `errorHandler`, `notFoundHandler`).
 4. Import `routes` from `./routes/index.js`.
-5. Create the Express `app` instance (Source: `src/index.js` line 44).
-6. Read environment: `isProduction`, `PORT`, `HTTPS_PORT` (Source: `src/index.js` lines 49–51).
-7. Apply the nine-step middleware stack (Source: `src/index.js` lines 53–164).
-8. Call `startServer()` if `shouldStart` is true (Source: `src/index.js` lines 327–340).
+5. Create the Express `app` instance (Source: `src/index.js` line 54).
+6. Read environment: `isProduction`, `PORT`, `HTTPS_PORT` (Source: `src/index.js` lines 67–90).
+7. Apply the nine-step middleware stack (Source: `src/index.js` lines 92–203).
+8. Call `startServer()` if `shouldStart` is true (Source: `src/index.js` lines 482–484).
 
 ```mermaid
 flowchart TD
@@ -489,7 +489,7 @@ flowchart TD
     CloseHttp --> Exit[process.exit 0]
 ```
 
-The auto-start gate distinguishes direct execution (`node src/index.js`) from imports (tests, embedders) so the same module is safe to require without unwanted side-effects (Source: `src/index.js:327–340`):
+The auto-start gate distinguishes direct execution (`node src/index.js`) from imports (tests, embedders) so the same module is safe to require without unwanted side-effects (Source: `src/index.js:459–484`):
 
 ```javascript
 const isMainModule = (process.argv[1]?.endsWith('index.js') && !process.argv[1]?.includes('node_modules')) || process.env.START_SERVER === 'true';
@@ -499,19 +499,19 @@ if (shouldStart) { startServer(); }
 
 ### Middleware Pipeline
 
-The nine-step pipeline in `src/index.js` is applied in the order below; each step is a separate `app.use(...)` call so the order is fixed and auditable (Source: `src/index.js:53–164`):
+The nine-step pipeline in `src/index.js` is applied in the order below; each step is a separate `app.use(...)` call so the order is fixed and auditable (Source: `src/index.js:92–203`):
 
 | Step | Middleware | Source line | Purpose |
 |---|---|---|---|
-| 1 | `app.set('trust proxy', 1)` (conditional) | ~64 | Accurate client IP behind reverse proxies |
-| 2 | `generalLimiter` | ~79 | IP-based throttling (DoS/brute-force protection) |
-| 3 | `cors(corsOptions)` | ~93 | Origin allowlist enforcement |
-| 4 | `helmet(helmetConfig)` | ~109 | CSP, HSTS, X-Frame-Options, etc. |
-| 5 | `express.json({ limit: '100kb', strict: true })` | ~117 | JSON body parsing with size limit |
-| 6 | `express.urlencoded({ extended: false, limit: '100kb' })` | ~128 | URL-encoded form parsing |
-| 7 | `app.use('/api', routes)` | ~143 | Mount API router |
-| 8 | `notFoundHandler` | ~151 | 404 envelope |
-| 9 | `errorHandler` | ~164 | Centralized error responses |
+| 1 | `app.set('trust proxy', 1)` (conditional) | ~104 | Accurate client IP behind reverse proxies |
+| 2 | `generalLimiter` | ~118 | IP-based throttling (DoS/brute-force protection) |
+| 3 | `cors(corsOptions)` | ~132 | Origin allowlist enforcement |
+| 4 | `helmet(helmetConfig)` | ~148 | CSP, HSTS, X-Frame-Options, etc. |
+| 5 | `express.json({ limit: '100kb', strict: true })` | ~156 | JSON body parsing with size limit |
+| 6 | `express.urlencoded({ extended: false, limit: '100kb' })` | ~167 | URL-encoded form parsing |
+| 7 | `app.use('/api', routes)` | ~182 | Mount API router |
+| 8 | `notFoundHandler` | ~190 | 404 envelope |
+| 9 | `errorHandler` | ~203 | Centralized error responses |
 
 ```mermaid
 sequenceDiagram
@@ -890,7 +890,7 @@ There are three certificate provisioning paths; the [TLS/SSL Certificate Setup](
 
 ### Reverse Proxy Configuration
 
-When running behind a reverse proxy or load balancer (nginx, AWS ALB, Cloudflare, etc.), set `TRUST_PROXY=true` so Express trusts the `X-Forwarded-*` headers (Source: `src/index.js` ~line 64). Without this:
+When running behind a reverse proxy or load balancer (nginx, AWS ALB, Cloudflare, etc.), set `TRUST_PROXY=true` so Express trusts the `X-Forwarded-*` headers (Source: `src/index.js` ~line 103). Without this:
 
 - `req.ip` returns the proxy's IP, not the real client's, so `express-rate-limit` throttles all requests to the same upstream and effectively bans every legitimate user.
 - Logs report the proxy IP instead of the client IP, blinding incident response.
@@ -920,14 +920,14 @@ server {
 
 ### Process Management & Signal Handling
 
-`setupGracefulShutdown()` registers four handlers (Source: `src/index.js:308–321`):
+`setupGracefulShutdown()` registers four handlers (Source: `src/index.js:399–442`):
 
 | Signal / Event | Action | Source line |
 |---|---|---|
-| `SIGTERM` | Initiate graceful shutdown (close HTTPS first, then HTTP, then `process.exit(0)`) | ~309 |
-| `SIGINT` (Ctrl+C) | Same as SIGTERM | ~310 |
-| `uncaughtException` | Log error, then initiate graceful shutdown via `'UNCAUGHT_EXCEPTION'` reason | ~313–316 |
-| `unhandledRejection` | Log error; **does not exit** (allows recovery) | ~319–322 |
+| `SIGTERM` | Initiate graceful shutdown (close HTTPS first, then HTTP, then `process.exit(0)`) | ~428 |
+| `SIGINT` (Ctrl+C) | Same as SIGTERM | ~429 |
+| `uncaughtException` | Log error, then initiate graceful shutdown via `'UNCAUGHT_EXCEPTION'` reason | ~432–435 |
+| `unhandledRejection` | Log error; **does not exit** (allows recovery) | ~438–441 |
 
 To benefit from this behavior in production:
 
