@@ -343,12 +343,13 @@ curl http://localhost:3000/api/health/ready
   "status": "not_ready",
   "timestamp": "2024-01-15T10:30:00.000Z",
   "checks": {
-    "server": "ok"
+    "server": "ok",
+    "database": "fail"
   }
 }
 ```
 
-> Add database, cache, or external-service checks to the `checks` map as needed (Source: `src/routes/health.routes.js:90–96`).
+> The 503 branch fires only when at least one entry in the `checks` map is not `'ok'` (Source: `src/routes/health.routes.js:99`). With the current implementation only `server: 'ok'` is populated, so the 503 branch is unreachable until additional checks (e.g., `database`, `cache`, `externalApi`) are wired in at `src/routes/health.routes.js:90–96`. The example above illustrates the response **schema** that will be emitted once those checks are added.
 
 #### `GET /api/health/live`
 
@@ -397,13 +398,13 @@ curl http://localhost:3000/api/health/info
 
 ### Rate Limit Profiles
 
-The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 64–136):
+The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 64–136 for the profiles; lines 164–205 for `createCustomLimiter`):
 
 | Profile | Window | Limit | Applied To | 429 Error Code |
 |---|---|---|---|---|
 | `generalLimiter` | 15 min (prod) / 1 min (dev) | 100 (prod) / 1000 (dev) | All `/api` routes (default) | `RATE_LIMIT_EXCEEDED` |
-| `authLimiter` | 15 min | 5 | Authentication endpoints (e.g., `/auth/login`) — not currently used by any built-in route, exposed for future routes | `AUTH_RATE_LIMIT_EXCEEDED` |
-| `publicLimiter` | 1 min | 30 | All `/api/health/*` routes | `PUBLIC_RATE_LIMIT_EXCEEDED` |
+| `authLimiter` | 15 min | 5 (prod) / 50 (dev) | Authentication endpoints (e.g., `/auth/login`) — not currently used by any built-in route, exposed for future routes | `AUTH_RATE_LIMIT_EXCEEDED` |
+| `publicLimiter` | 1 min | 30 (prod) / 300 (dev) | All `/api/health/*` routes | `PUBLIC_RATE_LIMIT_EXCEEDED` |
 
 When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js` lines 36–46):
 
@@ -448,7 +449,7 @@ The application uses a centralized error envelope (Source: `src/middleware/error
 | CORS rejection | 4xx (typically 500 from Express) | message includes "CORS"; `error: "CORS_ERROR"` | `CORS_ERROR` |
 | Operational | from `err.status` | `error: err.code` | `OPERATIONAL_ERROR` (default) |
 | HTTP error (with `status`/`statusCode`) | as set | `error: HTTP_<status>` | e.g., `HTTP_404` |
-| 404 (`notFoundHandler`) | 404 | `error: "NOT_FOUND"` (where applicable) | `NOT_FOUND` |
+| 404 (`notFoundHandler`) | 404 | `error: "OPERATIONAL_ERROR"`; `message` starts with `"Route not found:"` (this is a specialization of the Operational row above — `notFoundHandler` constructs an operational error without a `code`, so it flows through the `OPERATIONAL_ERROR` default at `src/middleware/errorHandler.js:80`) | `OPERATIONAL_ERROR` |
 | Generic (development only) | 500 | extra `error` and `stack` fields | `Error` |
 | Generic (production) | 500 | minimal envelope (no stack) | n/a |
 
@@ -506,7 +507,7 @@ The nine-step pipeline in `src/index.js` is applied in the order below; each ste
 | 2 | `generalLimiter` | ~79 | IP-based throttling (DoS/brute-force protection) |
 | 3 | `cors(corsOptions)` | ~93 | Origin allowlist enforcement |
 | 4 | `helmet(helmetConfig)` | ~109 | CSP, HSTS, X-Frame-Options, etc. |
-| 5 | `express.json({ strict: true, limit: '100kb' })` | ~117 | JSON body parsing with size limit |
+| 5 | `express.json({ limit: '100kb', strict: true })` | ~117 | JSON body parsing with size limit |
 | 6 | `express.urlencoded({ extended: false, limit: '100kb' })` | ~128 | URL-encoded form parsing |
 | 7 | `app.use('/api', routes)` | ~143 | Mount API router |
 | 8 | `notFoundHandler` | ~151 | 404 envelope |
@@ -568,7 +569,7 @@ The `helmetConfig` object configures Helmet to apply Content-Security-Policy (CS
 
 For limit values and 429 response shapes see the [Rate Limit Profiles](#rate-limit-profiles) table above.
 
-### Input Validation
+### Input Validation Pipeline
 
 `src/middleware/validator.js` exports `validateRequest` (the gate that converts pending `express-validator` errors into a 400 response) plus per-type chain factories (`validateString`, `validateEmail`, `validateInteger`, `validateBoolean`, `validateId`) and sanitizers (`sanitizeString`, `sanitizeHtml`, `sanitizeArray`). A typical usage pattern is (Source: `src/routes/index.js:107–113`):
 
