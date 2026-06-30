@@ -33,9 +33,10 @@ export default {
   detectOpenHandles: true,
   
   // Coverage configuration (optional)
+  // Collect coverage from all source files, including the server bootstrap (src/index.js),
+  // which is safe under Jest because src/index.js guards auto-start on NODE_ENV === 'test'.
   collectCoverageFrom: [
-    'src/**/*.js',
-    '!src/index.js' // Exclude main entry to avoid server startup
+    'src/**/*.js'
   ],
   
   // Ignore patterns
