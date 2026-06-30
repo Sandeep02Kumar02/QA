@@ -121,7 +121,7 @@ describe('Server HTTP Surface - Health Endpoints Tests', () => {
 });
 
 describe('Server HTTP Surface - Error Handling Tests', () => {
-  test('should return operational 404 with method+path message for an unknown route', async () => {
+  test('should return operational 404 with method and path message for an unknown route', async () => {
     const res = await request(app).get('/api/this-route-does-not-exist-xyz').expect(404);
 
     expect(res.body.success).toBe(false);
