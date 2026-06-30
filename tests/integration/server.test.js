@@ -27,7 +27,7 @@ import { jest } from '@jest/globals';
 import request from 'supertest';
 import express from 'express';
 import { app } from '../../src/index.js';
-import errorHandler from '../../src/middleware/errorHandler.js';
+import errorHandler, { createError, asyncHandler } from '../../src/middleware/errorHandler.js';
 
 /**
  * Builds a minimal inline fixture app that wires the SAME centralized error
@@ -46,6 +46,29 @@ const createErrorApp = (handler = errorHandler) => {
   fixture.get('/boom', () => {
     // Plain Error: no `status`, no `isOperational` -> falls through to generic 500.
     throw new Error('INTERNAL_SECRET_boom_detail');
+  });
+  fixture.use(handler);
+  return fixture;
+};
+
+/**
+ * Builds a minimal inline fixture app whose single route forwards a CALLER-SUPPLIED
+ * error object to the centralized error handler via `next(error)`. This lets each
+ * test deterministically drive a specific branch of `formatErrorResponse`
+ * (express-validator `.array()`, generic `.errors[]`, rate-limit, HTTP-status map)
+ * that the live application routes never reach -- without touching any file under
+ * src/**. Mirrors the inline express() fixture idiom in tests/security/*.
+ *
+ * @param {Error} error - the error object to forward to the error handler.
+ * @param {Function} handler - the errorHandler instance to mount (default: the
+ *   statically imported one, which runs in development/test mode).
+ * @returns {express.Application}
+ */
+const createThrowingApp = (error, handler = errorHandler) => {
+  const fixture = express();
+  fixture.use(express.json());
+  fixture.get('/throw', (req, res, next) => {
+    next(error);
   });
   fixture.use(handler);
   return fixture;
@@ -206,5 +229,108 @@ describe('Server HTTP Surface - Edge Case Tests', () => {
     const res = await request(app).get('/api/a/b/c/d').expect(404);
 
     expect(res.body.error).toBe('OPERATIONAL_ERROR');
+  });
+});
+
+describe('Server HTTP Surface - Error Handler Branch Tests (inline fixtures)', () => {
+  test('should format express-validator errors via the err.array() branch', async () => {
+    // An error exposing an `array()` method (the express-validator Result shape).
+    // No status is set, so the handler falls back to its default 500 status while
+    // formatErrorResponse takes the validation branch (message + errors[]).
+    const validationError = Object.assign(new Error('ignored-by-array-branch'), {
+      array: () => [{ field: 'email', msg: 'Invalid value' }]
+    });
+    const res = await request(createThrowingApp(validationError)).get('/throw').expect(500);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('Validation failed');
+    expect(Array.isArray(res.body.errors)).toBe(true);
+    expect(res.body.errors[0]).toEqual({ field: 'email', msg: 'Invalid value' });
+    expect(res.headers['x-powered-by']).toBeUndefined();
+  });
+
+  test('should format generic errors carrying an errors[] array via the err.errors branch', async () => {
+    // An error that is NOT an express-validator Result (no array() fn) but DOES carry
+    // a plain `errors` array and an explicit 400 status.
+    const errorsArrayError = Object.assign(new Error('Custom validation message'), {
+      status: 400,
+      errors: [{ path: 'name', issue: 'required' }]
+    });
+    const res = await request(createThrowingApp(errorsArrayError)).get('/throw').expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('Custom validation message');
+    expect(res.body.errors).toEqual([{ path: 'name', issue: 'required' }]);
+  });
+
+  test('should format rate-limit errors via the 429 branch', async () => {
+    const rateLimitError = Object.assign(new Error('Too many requests, slow down'), {
+      status: 429,
+      retryAfter: 60
+    });
+    const res = await request(createThrowingApp(rateLimitError)).get('/throw').expect(429);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toBe('RATE_LIMIT_EXCEEDED');
+    expect(res.body.message).toBe('Too many requests, slow down');
+    expect(res.body.retryAfter).toBe(60);
+  });
+
+  test('should clamp an out-of-range status code to 500 while mapping the HTTP error code', async () => {
+    // status 999 is outside the valid 100-599 range -> the handler clamps the
+    // RESPONSE status to 500, while formatErrorResponse still maps the code as HTTP_999.
+    const weirdStatusError = Object.assign(new Error('weird status'), { status: 999 });
+    const res = await request(createThrowingApp(weirdStatusError)).get('/throw').expect(500);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toBe('HTTP_999');
+  });
+});
+
+describe('Error Handler - createError / asyncHandler unit tests', () => {
+  test('should build an operational error with status, message, and code via createError', () => {
+    const err = createError(400, 'Invalid input data', 'INVALID_INPUT');
+
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe('Invalid input data');
+    expect(err.status).toBe(400);
+    expect(err.isOperational).toBe(true);
+    expect(err.code).toBe('INVALID_INPUT');
+  });
+
+  test('should omit the code property when createError is called without a code', () => {
+    const err = createError(404, 'Resource not found');
+
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe('Resource not found');
+    expect(err.status).toBe(404);
+    expect(err.isOperational).toBe(true);
+    expect(err.code).toBeUndefined();
+  });
+
+  test('should forward a rejected async handler error to next via asyncHandler', async () => {
+    const boom = new Error('async-handler-failure');
+    const wrapped = asyncHandler(async () => {
+      throw boom;
+    });
+    const next = jest.fn();
+
+    await wrapped({}, {}, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith(boom);
+  });
+
+  test('should NOT call next when the wrapped async handler resolves successfully', async () => {
+    const wrapped = asyncHandler(async (req, res) => {
+      res.handled = true;
+    });
+    const next = jest.fn();
+    const res = {};
+
+    await wrapped({}, res, next);
+
+    expect(res.handled).toBe(true);
+    expect(next).not.toHaveBeenCalled();
   });
 });

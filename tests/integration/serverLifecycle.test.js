@@ -23,6 +23,9 @@
  */
 
 import { jest } from '@jest/globals';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 describe('Server Lifecycle - Startup and Graceful Shutdown Tests', () => {
   let fakeServer;
@@ -31,8 +34,36 @@ describe('Server Lifecycle - Startup and Graceful Shutdown Tests', () => {
   let processOnSpy;
   let processExitSpy;
   let envSnapshot;
+  // Absolute paths to ephemeral SSL credential files created in the OS temp dir
+  // (NOT repository fixtures). They let the REAL ssl.config.js report credentials
+  // as present so startServer's HTTPS branch can be exercised; node:https is mocked
+  // so the file contents are never cryptographically parsed and no socket is bound.
+  let tmpKeyPath;
+  let tmpCertPath;
 
-  const ENV_KEYS = ['NODE_ENV', 'PORT', 'HTTPS_PORT', 'SSL_KEY_PATH', 'SSL_CERT_PATH'];
+  const ENV_KEYS = [
+    'NODE_ENV', 'PORT', 'HTTPS_PORT', 'SSL_KEY_PATH', 'SSL_CERT_PATH',
+    'TRUST_PROXY', 'START_SERVER', 'NO_AUTO_START'
+  ];
+
+  beforeAll(() => {
+    // Write throwaway, non-empty PEM-shaped files to a unique OS temp directory.
+    // getSSLCredentials() in ssl.config.js only requires the files to EXIST and be
+    // non-empty; with node:https mocked the bytes are never validated as real certs.
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blitzy-lifecycle-ssl-'));
+    tmpKeyPath = path.join(tmpDir, 'key.pem');
+    tmpCertPath = path.join(tmpDir, 'cert.pem');
+    fs.writeFileSync(tmpKeyPath, '-----BEGIN PRIVATE KEY-----\nMOCK\n-----END PRIVATE KEY-----\n');
+    fs.writeFileSync(tmpCertPath, '-----BEGIN CERTIFICATE-----\nMOCK\n-----END CERTIFICATE-----\n');
+  });
+
+  afterAll(() => {
+    // Best-effort cleanup of the ephemeral credential files and their temp dir.
+    for (const p of [tmpKeyPath, tmpCertPath]) {
+      try { if (p) fs.rmSync(p, { force: true }); } catch { /* ignore */ }
+    }
+    try { if (tmpKeyPath) fs.rmSync(path.dirname(tmpKeyPath), { recursive: true, force: true }); } catch { /* ignore */ }
+  });
 
   beforeEach(() => {
     // Snapshot the env keys we are about to mutate so afterEach can restore them.
@@ -45,6 +76,11 @@ describe('Server Lifecycle - Startup and Graceful Shutdown Tests', () => {
     delete process.env.HTTPS_PORT;
     process.env.SSL_KEY_PATH = '/nonexistent/key.pem';
     process.env.SSL_CERT_PATH = '/nonexistent/cert.pem';
+    // Keep the auto-start / trust-proxy switches OFF by default so the baseline
+    // tests stay deterministic; individual tests opt-in explicitly below.
+    delete process.env.TRUST_PROXY;
+    delete process.env.START_SERVER;
+    delete process.env.NO_AUTO_START;
 
     // Reset the registry BEFORE registering mocks and importing the module.
     jest.resetModules();
@@ -96,6 +132,13 @@ describe('Server Lifecycle - Startup and Graceful Shutdown Tests', () => {
     const call = processOnSpy.mock.calls.find((c) => c[0] === event);
     expect(call).toBeDefined();
     return call[1];
+  };
+
+  /** Points SSL_KEY_PATH/SSL_CERT_PATH at the ephemeral temp credentials so the
+   *  REAL ssl.config.js reports credentials present (drives the HTTPS branch). */
+  const useTempSSLCredentials = () => {
+    process.env.SSL_KEY_PATH = tmpKeyPath;
+    process.env.SSL_CERT_PATH = tmpCertPath;
   };
 
   test('should create an HTTP server and listen on default PORT 3000 when started', async () => {
@@ -155,5 +198,74 @@ describe('Server Lifecycle - Startup and Graceful Shutdown Tests', () => {
 
     expect(console.error).toHaveBeenCalled();
     expect(processExitSpy).not.toHaveBeenCalled();
+  });
+
+  // --------------------------------------------------------------------------
+  // HTTPS startup path (SSL credentials present). Ephemeral temp credential files
+  // make the REAL ssl.config.js report credentials present so startServer takes its
+  // HTTPS branch; node:https is mocked above, so no socket is ever bound. No module
+  // mock is used here, so nothing leaks into later tests (fully order-independent).
+  // --------------------------------------------------------------------------
+  test('should create an HTTPS server and listen on default HTTPS_PORT 443 when SSL credentials are present', async () => {
+    useTempSSLCredentials();
+
+    const { startServer } = await importServer();
+    startServer();
+
+    expect(httpsCreateServer).toHaveBeenCalledTimes(1);
+    expect(fakeServer.listen).toHaveBeenCalledWith(443, expect.any(Function));
+  });
+
+  test('should close BOTH http and https servers and exit 0 on SIGTERM when HTTPS is enabled', async () => {
+    useTempSSLCredentials();
+
+    const { startServer } = await importServer();
+    startServer();
+    // Sanity: both listeners were created before shutdown.
+    expect(httpCreateServer).toHaveBeenCalledTimes(1);
+    expect(httpsCreateServer).toHaveBeenCalledTimes(1);
+
+    await handlerFor('SIGTERM')();
+
+    // shutdown() closes the HTTPS server first, then the HTTP server (close x2).
+    expect(fakeServer.close).toHaveBeenCalledTimes(2);
+    expect(processExitSpy).toHaveBeenCalledWith(0);
+  });
+
+  test('should attempt but skip HTTPS startup in production when SSL credentials are absent', async () => {
+    // Real ssl.config + bogus cert paths (from beforeEach) => hasSSLCredentials() is
+    // false. In production, startServer still ENTERS the HTTPS branch and calls
+    // startHttpsServer(), which warns and returns null (no https.createServer call).
+    process.env.NODE_ENV = 'production';
+
+    const { startServer } = await importServer();
+    startServer();
+
+    expect(httpsCreateServer).not.toHaveBeenCalled();
+    expect(httpCreateServer).toHaveBeenCalledTimes(1);
+  });
+
+  // --------------------------------------------------------------------------
+  // Module-load configuration branches (trust proxy + auto-start guard).
+  // --------------------------------------------------------------------------
+  test('should enable Express trust proxy when TRUST_PROXY=true at module load', async () => {
+    process.env.TRUST_PROXY = 'true';
+
+    const { app } = await importServer();
+
+    expect(app.get('trust proxy')).toBeTruthy();
+  });
+
+  test('should auto-start the server on import when START_SERVER=true outside the test environment', async () => {
+    // The auto-start guard requires NODE_ENV !== 'test' AND (main module OR
+    // START_SERVER==='true'). Importing then fires startServer() at load time;
+    // node:http is mocked so no real port is bound.
+    process.env.START_SERVER = 'true';
+    process.env.NODE_ENV = 'development';
+
+    await importServer();
+
+    expect(httpCreateServer).toHaveBeenCalledTimes(1);
+    expect(fakeServer.listen).toHaveBeenCalledWith(3000, expect.any(Function));
   });
 });
