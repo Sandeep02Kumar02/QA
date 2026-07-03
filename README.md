@@ -86,6 +86,15 @@ npm --version
    ```
 
 2. **Install dependencies**
+
+   For a clean, reproducible install from the committed `package-lock.json`
+   (recommended for CI and fresh checkouts), use:
+   ```bash
+   npm ci
+   ```
+
+   Alternatively, to install dependencies and allow the lockfile to update
+   during local development:
    ```bash
    npm install
    ```
@@ -206,10 +215,10 @@ After starting the application, verify it's running:
 
 ```bash
 # Health check endpoint (HTTP)
-curl http://localhost:3000/health
+curl http://localhost:3000/api/health
 
 # Health check endpoint (HTTPS)
-curl -k https://localhost:3443/health
+curl -k https://localhost:3443/api/health
 ```
 
 Expected response:
@@ -290,11 +299,16 @@ npm audit fix
 
 ### Health Check
 
+Health and monitoring endpoints are mounted under `/api/health`:
+
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
-| GET | `/health` | Application health status | Standard |
+| GET | `/api/health` | Application health status | Standard |
+| GET | `/api/health/ready` | Readiness probe for container orchestration | Standard |
+| GET | `/api/health/live` | Liveness probe for container orchestration | Standard |
+| GET | `/api/health/info` | Application information (version, environment, uptime) | Standard |
 
-**Response:**
+**`GET /api/health` Response:**
 ```json
 {
   "status": "healthy",
