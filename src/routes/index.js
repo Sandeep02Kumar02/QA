@@ -20,12 +20,14 @@
  * - GET /api/health/ready - Readiness probe for container orchestration
  * - GET /api/health/live  - Liveness probe for container orchestration
  * - GET /api/health/info  - Application information
+ * - GET /api/greeting  - Greeting endpoint (returns "Good evening")
  * 
  * @module routes
  */
 
 import { Router } from 'express';
 import healthRoutes from './health.routes.js';
+import greetingRoutes from './greeting.routes.js';
 import { validateRequest } from '../middleware/validator.js';
 
 /**
@@ -55,7 +57,8 @@ const router = Router();
  *     "health": "/api/health",
  *     "healthReady": "/api/health/ready",
  *     "healthLive": "/api/health/live",
- *     "healthInfo": "/api/health/info"
+ *     "healthInfo": "/api/health/info",
+ *     "greeting": "/api/greeting"
  *   }
  * }
  */
@@ -69,7 +72,8 @@ router.get('/', (req, res) => {
       health: '/api/health',
       healthReady: '/api/health/ready',
       healthLive: '/api/health/live',
-      healthInfo: '/api/health/info'
+      healthInfo: '/api/health/info',
+      greeting: '/api/greeting'
     }
   });
 });
@@ -89,6 +93,7 @@ router.get('/', (req, res) => {
  * @see health.routes.js for individual endpoint implementations
  */
 router.use('/health', healthRoutes);
+router.use('/greeting', greetingRoutes);
 
 /**
  * Route Validation Middleware Usage Guide
