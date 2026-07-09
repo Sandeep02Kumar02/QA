@@ -1,423 +1,430 @@
-# Comprehensive Project Assessment Report
+# Blitzy Project Guide — secure-express-api: Greeting Endpoints Feature
 
-## Secure Express.js API Security Enhancement
-
----
-
-## Executive Summary
-
-**Project Status**: 82% Complete (75 hours completed out of 91 total hours)
-
-This project successfully implements comprehensive security middleware for a Node.js/Express.js API, including all core security features specified in the Agent Action Plan. The implementation is code-complete with all 140 tests passing and the application runtime verified.
-
-### Key Achievements
-- ✅ **Security Headers**: helmet.js v8.1.0 integrated with 15+ security middleware functions
-- ✅ **CORS Protection**: Configurable origin whitelist with environment-aware configuration
-- ✅ **Rate Limiting**: express-rate-limit v8.2.1 with draft-8 RateLimit headers
-- ✅ **Input Validation**: express-validator v7.3.1 with comprehensive sanitization
-- ✅ **HTTPS Support**: TLS 1.2+ configuration ready (requires production certificates)
-- ✅ **Zero Vulnerabilities**: npm audit returns 0 vulnerabilities
-- ✅ **100% Test Pass Rate**: 140/140 security tests passing
-
-### Critical Remaining Items
-- ⚠️ **SSL Certificates**: HTTPS disabled in development mode - production certificates required
-- ⚠️ **Production Environment**: Environment variables need production values
-- ⚠️ **Deployment Infrastructure**: CI/CD and containerization not yet configured
+> **Brand legend:** <span style="color:#5B39F3">■ Dark Blue (#5B39F3) = Completed / AI Work</span> · <span style="color:#000000;background:#FFFFFF;border:1px solid #B23AF2">□ White (#FFFFFF) = Remaining / Not Completed</span> · Headings/accents Violet-Black (#B23AF2) · Highlight Mint (#A8FDD9)
 
 ---
 
-## Validation Results Summary
+## 1. Executive Summary
 
-### Final Validator Accomplishments
+### 1.1 Project Overview
 
-| Gate | Status | Details |
-|------|--------|---------|
-| Gate 1: Test Pass Rate | ✅ PASS | 140/140 tests (100%) |
-| Gate 2: Application Runtime | ✅ PASS | Server starts with all security features |
-| Gate 3: Unresolved Errors | ✅ PASS | 0 errors remaining |
-| Gate 4: In-Scope Files | ✅ PASS | All 20 planned files + 1 supporting file |
-| Gate 5: Git Status | ✅ PASS | Working tree clean |
+`secure-express-api` is a security-hardened, ES-Module Express.js API (Node ≥20). This project delivers a small, strictly **additive** feature: two new HTTP greeting endpoints — `GET /api/greeting/evening` returning "Good evening" and `GET /api/greeting/hello` returning "Hello world" — mounted beneath the existing secured `/api` pipeline. The endpoints inherit the full security stack (Helmet, CORS, rate limiting, body parsing) without any modification. Target users are API consumers and developers following the tutorial framing. Technical scope: one new modular router, aggregator integration with a self-documenting discovery entry, README documentation, and automated Jest + Supertest tests. Business impact is intentionally minimal; the change demonstrates safe, convention-driven extension of a production-grade secured API with zero regressions.
 
-### Compilation Results
-- **15 JavaScript source files** - All pass syntax validation
-- **ES Module syntax** - Correctly configured with `"type": "module"`
-- **Node.js 20+ compatibility** - Verified with `"engines": { "node": ">=20.0.0" }`
-
-### Test Execution Results
-
-| Test Suite | Tests | Status |
-|------------|-------|--------|
-| headers.test.js | 11 | ✅ PASS |
-| rateLimit.test.js | Multiple | ✅ PASS |
-| cors.test.js | 33 | ✅ PASS |
-| validation.test.js | Multiple | ✅ PASS |
-| **Total** | **140** | **100% PASS** |
-
-### Security Features Verified in Runtime
-
-```
-Security Features Enabled:
-  ✓ Rate Limiting (express-rate-limit)
-  ✓ CORS (cors middleware)
-  ✓ Security Headers (helmet.js)
-  ✓ Input Validation (express-validator)
-  ✗ HTTPS/TLS Encryption (requires certificates)
-```
-
-### Security Headers Confirmed in Response
-- Content-Security-Policy
-- X-Frame-Options: SAMEORIGIN
-- X-Content-Type-Options: nosniff
-- Strict-Transport-Security (HSTS)
-- Referrer-Policy: no-referrer
-- Cross-Origin-Opener-Policy: same-origin
-- Cross-Origin-Resource-Policy: same-origin
-- RateLimit headers (draft-8 format)
-
----
-
-## Visual Representation - Hours Breakdown
+### 1.2 Completion Status
 
 ```mermaid
-pie title Project Hours Breakdown (82% Complete)
-    "Completed Work" : 75
-    "Remaining Work" : 16
+%%{init: {'theme':'base', 'themeVariables': {'pie1':'#5B39F3','pie2':'#FFFFFF','pieStrokeColor':'#B23AF2','pieStrokeWidth':'2px','pieOuterStrokeColor':'#B23AF2','pieTitleTextColor':'#B23AF2','pieSectionTextColor':'#B23AF2','pieLegendTextColor':'#000000'}}}%%
+pie showData
+    title Completion Status — 75.0% Complete
+    "Completed Work (AI)" : 9
+    "Remaining Work" : 3
 ```
 
-### Hours Calculation
+| Metric | Value |
+|--------|-------|
+| **Total Hours** | 12.0 |
+| **Completed Hours (AI + Manual)** | 9.0 (AI 9.0 + Manual 0.0) |
+| **Remaining Hours** | 3.0 |
+| **Percent Complete** | **75.0%** |
 
-**Completed Hours Breakdown (75 hours):**
+> Completion is computed with the AAP-scoped, hours-based methodology: `9.0 / (9.0 + 3.0) = 75.0%`. All AAP engineering deliverables are complete and validated; the remaining 3.0h is path-to-production human sign-off.
 
-| Component | Files | Lines | Hours |
-|-----------|-------|-------|-------|
-| Project Setup | 5 | 5,538 | 4.5 |
-| Main Application | 1 | 344 | 6.0 |
-| Config Modules | 4 | 1,216 | 12.5 |
-| Middleware | 3 | 1,029 | 12.0 |
-| Routes | 2 | 326 | 4.0 |
-| Security Tests | 4 | 3,524 | 27.0 |
-| Documentation | 1 | 530 | 4.0 |
-| Infrastructure | 1 | 1 | 0.5 |
-| Debugging/Fixes | - | - | 4.5 |
-| **Total Completed** | **21** | **12,508** | **75.0** |
+### 1.3 Key Accomplishments
 
-**Remaining Hours Breakdown (16 hours):**
+- ✅ `GET /api/greeting/evening` implemented — returns HTTP 200, `text/plain`, exact body "Good evening" (12 bytes)
+- ✅ `GET /api/greeting/hello` implemented — returns HTTP 200, `text/plain`, exact body "Hello world" (11 bytes)
+- ✅ New modular router `src/routes/greeting.routes.js` created following the repository's `Router` + `default` export convention
+- ✅ Aggregator `src/routes/index.js` updated: router mounted at `/greeting`; `GET /api` discovery object extended with `greetingEvening` and `greetingHello`
+- ✅ Automated tests `tests/routes/greeting.test.js` (Jest + Supertest, ESM) — 100% coverage of the new router
+- ✅ README "API Routes" table documents both endpoints (Standard rate-limit tier)
+- ✅ "add expressjs" requirement verified satisfied (express `^4.21.0`, installed 4.22.1) — no dependency mutation
+- ✅ Full security-stack inheritance verified on the new endpoint (Helmet CSP/HSTS/X-Frame-Options/X-Content-Type-Options, rate-limit headers; `X-Powered-By` stripped)
+- ✅ Zero regressions — all 140 pre-existing security tests remain green (142/142 total)
 
-| Task | Raw Hours | With Multipliers |
-|------|-----------|------------------|
-| SSL Certificate Configuration | 3 | 4.3 |
-| Production Environment Setup | 2 | 2.9 |
-| Deployment Infrastructure | 4 | 5.8 |
-| Final Documentation & Review | 2 | 2.9 |
-| **Total Remaining** | **11** | **16.0** |
+### 1.4 Critical Unresolved Issues
 
-*Multipliers applied: Compliance (1.15x) × Uncertainty (1.25x) = 1.44x*
+| Issue | Impact | Owner | ETA |
+|-------|--------|-------|-----|
+| _None — no blocking issues_ | The feature compiles, passes 142/142 tests, and runs correctly with full security inheritance | — | — |
 
-**Completion Calculation:**
-- Completed: 75 hours
-- Remaining: 16 hours
-- Total: 91 hours
-- **Completion: 75/91 = 82%**
+> There are **no critical unresolved issues**. Non-blocking, out-of-scope items (13 transitive npm audit findings; pre-existing README curl inconsistencies) are documented in Sections 6 and 8 and are explicitly excluded per AAP §0.5.2.
+
+### 1.5 Access Issues
+
+| System/Resource | Type of Access | Issue Description | Resolution Status | Owner |
+|-----------------|----------------|-------------------|-------------------|-------|
+| Repository | Git read/write | Full access — branch, history, and working tree all reachable | ✅ Resolved | — |
+| npm registry / node_modules | Dependency install | `npm ci` succeeded (381 packages) | ✅ Resolved | — |
+| Node/Jest toolchain | Build/test execution | `node --check` and `npm test` executed successfully | ✅ Resolved | — |
+
+> **No access issues identified.** All resources required for build, test, and runtime validation were fully accessible.
+
+### 1.6 Recommended Next Steps
+
+1. **[High]** Perform human code review of the 4-file diff (+194/-2) — confirm exact strings, security inheritance, and additive-only scope.
+2. **[High]** Approve the PR and merge branch `blitzy-73eddd60-046b-427f-b9bd-fc5af8010d31` into the mainline/protected branch.
+3. **[Medium]** Deploy to the target environment and run the smoke tests (Section 9) to verify both endpoints post-deploy, including under HTTPS/TLS if used.
+4. **[Low]** Add a CI workflow (`.github/workflows`) running `npm ci` && `npm test` to gate future merges on the 142-test suite.
 
 ---
 
-## Detailed Human Task Table
+## 2. Project Hours Breakdown
 
-| Priority | Task | Description | Action Steps | Hours | Severity |
-|----------|------|-------------|--------------|-------|----------|
-| **HIGH** | SSL Certificate Setup | Configure TLS certificates for production HTTPS | 1. Generate or obtain SSL certificates<br>2. Place in certificates/ directory<br>3. Update SSL_KEY_PATH and SSL_CERT_PATH in .env<br>4. Restart application to enable HTTPS | 4.3 | Critical |
-| **MEDIUM** | Production CORS Origins | Configure allowed origins for production | 1. Identify production frontend URLs<br>2. Update CORS_ALLOWED_ORIGINS in .env<br>3. Test cross-origin requests from production clients | 1.4 | High |
-| **MEDIUM** | Production Rate Limits | Adjust rate limits for production traffic | 1. Analyze expected traffic patterns<br>2. Set appropriate RATE_LIMIT_WINDOW_MS and RATE_LIMIT_MAX<br>3. Consider Redis store for distributed deployments | 1.4 | Medium |
-| **MEDIUM** | CI/CD Pipeline | Configure automated deployment pipeline | 1. Create deployment scripts<br>2. Configure automated testing in CI<br>3. Set up staging/production environments | 5.8 | Medium |
-| **LOW** | Security Audit Review | External security review of implementation | 1. Review OWASP compliance<br>2. Run external security scanning tools<br>3. Address any findings | 1.4 | Low |
-| **LOW** | Performance Testing | Validate performance under load | 1. Set up load testing tools (k6, Artillery)<br>2. Run stress tests on rate limiting<br>3. Optimize if needed | 1.4 | Low |
-| | | | **Total Remaining Hours** | **16.0** | |
+### 2.1 Completed Work Detail
+
+| Component | Hours | Description |
+|-----------|-------|-------------|
+| Repository scope discovery & pattern analysis | 1.5 | Traversed the codebase; identified the modular-Router convention, the `/api` aggregator mount point, the discovery object, and the `health.routes.js` exemplar to mirror (AAP §0.2) |
+| Web search research | 0.5 | Confirmed Express 4 vs 5 landscape, idiomatic `res.send()` handler pattern, and Node compatibility to justify staying on the pinned Express 4 line (AAP §0.2.2) |
+| `src/routes/greeting.routes.js` (CREATE) | 1.5 | Modular Router with two GET handlers returning the exact strings via `res.status(200).type('text/plain').send(...)`; `default` export; full JSDoc (79 LOC) |
+| `src/routes/index.js` integration (UPDATE) | 1.0 | Imported and mounted the greeting router at `/greeting`; extended the `GET /api` discovery `endpoints` object; refreshed the header doc comment |
+| `tests/routes/greeting.test.js` (CREATE) | 1.5 | Jest + Supertest (ESM) suite asserting status 200, exact `response.text` bodies, and `text/plain` content-type for both endpoints (101 LOC) |
+| `README.md` documentation (UPDATE) | 0.5 | Added two rows to the "API Routes" table with the Standard rate-limit tier |
+| Express dependency verification | 0.5 | Confirmed `express@^4.21.0` declared and installed (4.22.1); `npm ci` deterministic install |
+| Comprehensive 5-gate validation | 2.0 | Dependencies, compilation (`node --check` 16/16), tests (142/142), runtime smoke on an isolated port with security-header inheritance + 404 fallthrough + clean shutdown, and in-scope git audit |
+| **Total Completed** | **9.0** | |
+
+> **Validation:** the Hours column sums to **9.0**, matching Completed Hours in Section 1.2.
+
+### 2.2 Remaining Work Detail
+
+| Category | Hours | Priority |
+|----------|-------|----------|
+| Human code review of the feature diff (4 files, +194/-2) | 1.0 | High |
+| PR approval & merge to mainline/protected branch | 0.5 | High |
+| Post-deploy verification of both endpoints in the target environment | 1.0 | Medium |
+| Add/verify CI gate (`npm ci` && `npm test`) — no workflow currently exists | 0.5 | Low |
+| **Total Remaining** | **3.0** | |
+
+> **Validation:** the Hours column sums to **3.0**, matching Remaining Hours in Section 1.2 and the "Remaining Work" value in Section 7. Section 2.1 (9.0) + Section 2.2 (3.0) = **12.0** Total Project Hours.
 
 ---
 
-## Complete Development Guide
+## 3. Test Results
 
-### System Prerequisites
+All tests below originate from Blitzy's autonomous validation logs and were independently re-executed during this assessment (`npm test`, exit 0, ~3.2s).
 
-| Requirement | Version | Verification Command |
-|-------------|---------|---------------------|
-| Node.js | 20.x LTS or higher | `node --version` |
-| npm | 10.x or higher | `npm --version` |
-| Git | 2.x or higher | `git --version` |
+| Test Category | Framework | Total Tests | Passed | Failed | Coverage % | Notes |
+|---------------|-----------|-------------|--------|--------|------------|-------|
+| Greeting Routes (API / Integration) | Jest + Supertest | 2 | 2 | 0 | 100% (greeting.routes.js) | **New.** Asserts status 200, exact `response.text`, and `text/plain` content-type for both endpoints |
+| Security — CORS | Jest + Supertest | 33 | 33 | 0 | — | Pre-existing; origin whitelist policy validation |
+| Security — Headers | Jest + Supertest | 11 | 11 | 0 | — | Pre-existing; Helmet security headers |
+| Security — Rate Limiting | Jest + Supertest | 30 | 30 | 0 | — | Pre-existing; draft-8 rate-limit headers |
+| Security — Validation | Jest + Supertest | 66 | 66 | 0 | — | Pre-existing; express-validator input validation |
+| **TOTAL** | **Jest + Supertest (ESM)** | **142** | **142** | **0** | **100% (new module)** | 5 suites; zero regressions |
 
-### Environment Setup
+**Notes:**
+- Execution: `NODE_OPTIONS='--experimental-vm-modules' jest` (native ESM, `transform: {}`); Jest auto-discovers `**/tests/**/*.test.js`.
+- Coverage was measured for the in-scope module (`greeting.routes.js`) at **100%** across statements, branches, functions, and lines. Global coverage is not collected in the default run.
+- The `console.error` stack traces observed in test output are **intentional** CORS-rejection logging from the error handler during passing security tests (disallowed origins) — not failures. Confirmed across two independent runs (142/142 both times).
 
-1. **Clone the repository**
-```bash
-git clone <repository-url>
-cd secure-express-api
+---
+
+## 4. Runtime Validation & UI Verification
+
+**Runtime health** (live smoke tests on isolated `PORT=3999`, HTTP-only dev mode):
+
+- ✅ **Application boot** — clean startup; `[HTTPS] Development mode without SSL certificates. HTTP-only mode.` (HTTPS auto-skipped without certs)
+- ✅ `GET /api/greeting/evening` → **200**, `Content-Type: text/plain; charset=utf-8`, body exactly `Good evening`
+- ✅ `GET /api/greeting/hello` → **200**, `text/plain`, body exactly `Hello world`
+- ✅ `GET /api` (discovery) → **200** JSON; `endpoints.greetingEvening` and `endpoints.greetingHello` present
+- ✅ **Security header inheritance** on the new endpoint — `Content-Security-Policy`, `Strict-Transport-Security` (max-age=31536000), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `RateLimit: 1000-in-1min`; `X-Powered-By` **absent** (stripped)
+- ✅ `GET /api/greeting/nonexistent` → **404** via `notFoundHandler` (fallthrough intact)
+- ✅ `GET /api/health` → **200** (no regression)
+- ✅ **Graceful shutdown** — terminated the spawned process cleanly; port freed
+
+**API integration:**
+
+- ✅ Endpoints reachable through the existing `/api` aggregator with no bootstrap changes
+- ✅ Plain-text content contract honored (`text/plain; charset=utf-8`)
+
+**UI verification:**
+
+- ⚠ **Not applicable** — this is an API-only service. It registers no view engine, serves no static assets, and never calls `res.render()`; response methods are limited to `res.json()`/`res.send()`/`res.status()` (AAP §0.4.3). There is no visual component to verify.
+
+---
+
+## 5. Compliance & Quality Review
+
+AAP deliverables and constraints cross-mapped to Blitzy quality/compliance benchmarks. No fixes were required during autonomous validation — the implementation was correct and complete as committed.
+
+| Benchmark / AAP Requirement | Status | Progress | Notes |
+|-----------------------------|--------|----------|-------|
+| Exact response strings ("Good evening" / "Hello world") | ✅ Pass | 100% | Byte-exact verified (12 / 11 bytes) at runtime and in tests |
+| Backward compatibility (140 pre-existing tests green) | ✅ Pass | 100% | 142/142 total; zero regressions |
+| Modular-Router convention + `default` export | ✅ Pass | 100% | Mirrors `health.routes.js`; mounted via `router.use('/greeting', …)` |
+| ES Modules (`import`/`export`) | ✅ Pass | 100% | Consistent with `"type": "module"` |
+| Security inheritance (no duplication) | ✅ Pass | 100% | Helmet/CORS/rate-limit headers verified on the new endpoint |
+| Discoverability (`GET /api` discovery object) | ✅ Pass | 100% | `greetingEvening` / `greetingHello` advertised |
+| Automated test coverage (Jest + Supertest ESM) | ✅ Pass | 100% | 2 tests; 100% router coverage |
+| Documentation (README "API Routes") | ✅ Pass | 100% | +2 rows, Standard tier |
+| Compilation (`node --check`) | ✅ Pass | 100% | 16/16 src + test files |
+| Additive scope only (no out-of-scope edits) | ✅ Pass | 100% | Git-verified: exactly 4 files touched |
+| Human code review & merge | ⬜ Pending | 0% | Path-to-production (Section 2.2) |
+
+**Fixes applied during autonomous validation:** none required.
+**Outstanding compliance items:** human code review and merge (path-to-production only).
+
+---
+
+## 6. Risk Assessment
+
+| Risk | Category | Severity | Probability | Mitigation | Status |
+|------|----------|----------|-------------|------------|--------|
+| T1 — Plain-text (`text/plain`) responses differ from the JSON-only convention of other endpoints | Technical | Low | Low | Documented design choice (AAP §0.4.2) honoring the literal request; switch to `res.json({ message })` if strict JSON consistency is later required | Accepted (by design) |
+| T2 — No route-level rate limiter on the greeting router | Technical | Low | Low | Inherits the global `generalLimiter` (Standard tier) automatically; add `publicLimiter` if a distinct tier is desired | Accepted |
+| S1 — 13 transitive npm audit findings (1 low / 6 moderate / 6 high) | Security | Moderate | N/A (pre-existing, transitive) | Separate remediation effort; `npm audit fix` is forbidden here (would break the pinned Express 4 line). Not introduced by this feature | Open / Deferred |
+| S2 — New endpoint attack surface | Security | Low | Low | Static handlers, no request input, no I/O; full security stack inherited and verified | Mitigated / Verified |
+| O1 — No CI pipeline; tests are not auto-gated on merge | Operational | Low-Medium | Medium | Add a CI workflow running `npm ci` && `npm test` (Section 2.2, HT-4) | Open |
+| O2 — No container/PM2 process config in repo | Operational | Low | Low | Pre-existing project posture, unchanged by this feature; deploy via `npm start` / `node src/index.js` | Accepted (out of feature scope) |
+| I1 — Post-deploy environment verification not yet performed | Integration | Low | Low | Run the smoke tests from Section 9 against the deployed instance (Section 2.2, HT-3) | Open |
+| I2 — HTTPS/TLS mode requires certificates; local validation used HTTP-only | Integration | Low | Low | Endpoints are transport-agnostic; verify under HTTPS in the target environment (certs in `certificates/` + `ssl.config.js`) | Accepted |
+
+---
+
+## 7. Visual Project Status
+
+```mermaid
+%%{init: {'theme':'base', 'themeVariables': {'pie1':'#5B39F3','pie2':'#FFFFFF','pieStrokeColor':'#B23AF2','pieStrokeWidth':'2px','pieOuterStrokeColor':'#B23AF2','pieTitleTextColor':'#B23AF2','pieSectionTextColor':'#B23AF2','pieLegendTextColor':'#000000'}}}%%
+pie showData
+    title Project Hours Breakdown (Total 12.0h)
+    "Completed Work" : 9
+    "Remaining Work" : 3
 ```
 
-2. **Install dependencies**
+**Remaining hours by category** (from Section 2.2; sums to 3.0h):
+
+```mermaid
+xychart-beta
+    title "Remaining Hours by Category"
+    x-axis ["Code Review", "PR Merge", "Deploy Verify", "CI Gate"]
+    y-axis "Hours" 0 --> 1.5
+    bar [1.0, 0.5, 1.0, 0.5]
+```
+
+| Category | Hours | Priority |
+|----------|-------|----------|
+| Code review | 1.0 | High |
+| PR merge | 0.5 | High |
+| Deploy verify | 1.0 | Medium |
+| CI gate | 0.5 | Low |
+| **Total** | **3.0** | |
+
+> **Integrity:** "Remaining Work" = **3.0h** here equals Section 1.2 Remaining Hours and the Section 2.2 Hours total. "Completed Work" = **9.0h** equals Section 1.2 Completed Hours.
+
+---
+
+## 8. Summary & Recommendations
+
+**Achievements.** The feature requested in the prompt — adding a greeting endpoint returning "Good evening" (plus the reconciled "Hello world" baseline) to the existing Node.js/Express server — is fully implemented, tested, and runtime-validated. Both endpoints resolve through the existing secured `/api` pipeline, inherit the complete security stack, and are self-advertised in the API discovery response. The "add expressjs" requirement was already satisfied and was verified rather than mutated.
+
+**Completion.** The project is **75.0% complete** (9.0h of 12.0h). This reflects that **100% of the AAP engineering deliverables are done and validated**, while the remaining 3.0h is path-to-production human work.
+
+**Remaining gaps (3.0h, path-to-production).** Human code review (1.0h), PR approval & merge (0.5h), post-deploy verification (1.0h), and an optional CI gate (0.5h). None are engineering defects.
+
+**Critical path to production.** Review → merge → deploy → smoke-verify the two endpoints in the target environment (including HTTPS if used). This is a low-risk sequence for a small, additive, fully-tested change.
+
+**Explicitly out of scope (per AAP §0.5.2; not counted in remaining hours).** Express 5 upgrade; remediation of the 13 transitive npm audit findings; fixing pre-existing README curl inconsistencies (`/health`, `/api/test`); any security config/middleware or env/secrets/cert changes. These are documented for awareness and can be scheduled as separate, discretionary efforts.
+
+**Success metrics.**
+
+| Metric | Result |
+|--------|--------|
+| AAP deliverables completed | 12 / 12 (100%) |
+| Test pass rate | 142 / 142 (100%) |
+| New-module coverage | 100% |
+| Regressions introduced | 0 |
+| Files changed (in scope) | 4 (2 CREATE, 2 UPDATE), +194/-2 |
+| Production-readiness gates passed | 5 / 5 |
+
+**Production readiness assessment.** The change is **production-ready pending human review and merge**. Confidence is **High** — the scope is small and well-defined, the implementation follows repository conventions exactly, and every claim is backed by live evidence (compilation, 142/142 tests, runtime smoke with security-header verification).
+
+---
+
+## 9. Development Guide
+
+### 9.1 System Prerequisites
+
+- **Node.js** ≥ 20.0.0 (per `engines.node`) — validated on **v22.23.1**
+- **npm** — validated on **11.1.0**
+- **OS**: Linux/macOS/Windows (POSIX shell recommended for the sample commands)
+- No database, cache, or message queue is required (the service has no persistence layer)
+
+### 9.2 Environment Setup
+
 ```bash
+# From the repository root
+# (Optional) Copy the environment template and adjust for your target environment.
+cp .env.example .env
+# Key variables (see Appendix E): NODE_ENV, PORT (default 3000), HTTPS_PORT (default 3443),
+# TLS certificate paths, CORS allowed origins, trust-proxy toggle.
+# For local HTTP-only development, no changes are strictly required.
+```
+
+> HTTPS is optional: without certificates in `certificates/`, the server automatically runs in HTTP-only mode.
+
+### 9.3 Dependency Installation
+
+```bash
+# Deterministic install from package-lock.json (recommended)
+npm ci
+# Expected: "added 381 packages", exit code 0
+
+# Alternative (updates lockfile if needed)
 npm install
 ```
 
-3. **Verify installation**
-```bash
-# Check for vulnerabilities
-npm audit
-
-# Verify all packages installed
-npm ls --depth=0
-```
-
-4. **Configure environment**
-```bash
-# Copy environment template
-cp .env.example .env
-
-# Edit with your settings
-nano .env  # or your preferred editor
-```
-
-### Environment Variables Configuration
-
-Create a `.env` file with the following variables:
+### 9.4 Application Startup
 
 ```bash
-# Environment
-NODE_ENV=development
-
-# Server Ports
-PORT=3000
-HTTPS_PORT=3443
-
-# SSL/TLS Certificates (for HTTPS)
-SSL_KEY_PATH=./certificates/key.pem
-SSL_CERT_PATH=./certificates/cert.pem
-
-# CORS Configuration
-CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
-
-# Rate Limiting
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX=100
-
-# Proxy Settings (if behind load balancer)
-TRUST_PROXY=false
-```
-
-### Dependency Installation Verification
-
-```bash
-# All dependencies should be present
-npm ls express helmet cors express-rate-limit express-validator
-
-# Expected output:
-# secure-express-api@1.0.0
-# ├── cors@2.8.5
-# ├── express@4.22.1
-# ├── express-rate-limit@8.2.1
-# ├── express-validator@7.3.1
-# └── helmet@8.1.0
-```
-
-### Application Startup
-
-**Development Mode (without HTTPS):**
-```bash
-npm run dev
-```
-
-**Production Mode (with nodemon):**
-```bash
+# Production-style start (HTTP :3000, HTTPS :3443 only if certs present)
 npm start
+
+# Development with auto-reload (nodemon)
+npm run dev
+
+# Start on an isolated port (useful for smoke testing)
+PORT=3999 node src/index.js
 ```
 
-**Expected Startup Output:**
+Expected startup banner:
+
 ```
 ==================================================
 Secure Express.js API Starting...
 ==================================================
 [HTTPS] Development mode without SSL certificates. HTTP-only mode.
-==================================================
-Server Configuration:
-  Environment: development
-  HTTP Port: 3000
-  HTTPS Port: disabled
-  Trust Proxy: disabled
-==================================================
-Security Features Enabled:
-  ✓ Rate Limiting (express-rate-limit)
-  ✓ CORS (cors middleware)
-  ✓ Security Headers (helmet.js)
-  ✓ Input Validation (express-validator)
-  ✗ HTTPS/TLS Encryption
-==================================================
-[HTTP] Server running on port 3000
 ```
 
-### Verification Steps
+### 9.5 Verification Steps
 
-1. **Health Check Endpoint**
 ```bash
-curl http://localhost:3000/api/health
-# Expected: {"status":"healthy","timestamp":"..."}
-```
-
-2. **Security Headers Verification**
-```bash
-curl -I http://localhost:3000/api
-# Expected headers: Content-Security-Policy, X-Frame-Options, etc.
-```
-
-3. **Run Security Tests**
-```bash
+# Run the full test suite (native ESM via the preconfigured NODE_OPTIONS flag)
 npm test
-# Expected: Test Suites: 4 passed, Tests: 140 passed
+# Expected: Test Suites: 5 passed, 5 total | Tests: 142 passed, 142 total
+
+# Security-only subset
+npm run test:security
+
+# Static syntax check of every source/test file
+for f in $(find ./src ./tests -name '*.js'); do node --check "$f"; done
+# Expected: no output (all files valid)
 ```
 
-4. **Rate Limiting Test**
+### 9.6 Example Usage
+
 ```bash
-# Send multiple requests rapidly
-for i in {1..35}; do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/health; done
-# Should see 429 responses after 30 requests per minute
+# Assuming the server is running on port 3999
+curl http://localhost:3999/api/greeting/evening
+# → Good evening
+
+curl http://localhost:3999/api/greeting/hello
+# → Hello world
+
+# API discovery (JSON) — advertises the new endpoints
+curl http://localhost:3999/api
+# → { ... "endpoints": { ... "greetingEvening": "/api/greeting/evening",
+#      "greetingHello": "/api/greeting/hello" } }
+
+# Inspect inherited security headers on the new endpoint
+curl -I http://localhost:3999/api/greeting/evening
+# → HTTP/1.1 200 OK; Content-Type: text/plain; charset=utf-8
+#   Content-Security-Policy: ...; Strict-Transport-Security: max-age=31536000; ...
+#   X-Content-Type-Options: nosniff; X-Frame-Options: SAMEORIGIN; RateLimit: 1000-in-1min
+#   (X-Powered-By is stripped)
 ```
 
-### Example API Usage
+### 9.7 Troubleshooting
 
-**API Root:**
-```bash
-curl http://localhost:3000/api
-# Response: {"message":"Secure Express.js API","version":"1.0.0","endpoints":[...]}
-```
-
-**Health Check:**
-```bash
-curl http://localhost:3000/api/health
-# Response: {"status":"healthy","timestamp":"2025-12-23T..."}
-```
-
-### TLS/SSL Certificate Setup for Production
-
-1. **Generate Self-Signed Certificates (Development Only)**
-```bash
-mkdir -p certificates
-openssl req -x509 -newkey rsa:4096 -keyout certificates/key.pem \
-  -out certificates/cert.pem -days 365 -nodes \
-  -subj "/CN=localhost"
-```
-
-2. **Using Let's Encrypt (Production)**
-```bash
-# Install certbot
-sudo apt install certbot
-
-# Generate certificates
-sudo certbot certonly --standalone -d your-domain.com
-
-# Update .env paths
-SSL_KEY_PATH=/etc/letsencrypt/live/your-domain.com/privkey.pem
-SSL_CERT_PATH=/etc/letsencrypt/live/your-domain.com/fullchain.pem
-```
-
-### Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| Port already in use | Check for existing processes: `lsof -i :3000` |
-| Rate limit too aggressive | Increase RATE_LIMIT_MAX in .env |
-| CORS errors | Add origin to CORS_ALLOWED_ORIGINS |
-| HTTPS not starting | Verify certificate paths exist and are readable |
-| Tests failing | Run `npm install` and ensure Node.js 20+ |
+- **Port already in use** → start with a different port: `PORT=<n> node src/index.js`.
+- **HTTPS not starting** → expected without certificates; the server falls back to HTTP-only. Provide certs in `certificates/` and set the paths in `ssl.config.js` (via `.env`) to enable TLS.
+- **`jest` fails when run bare / ESM errors** → always run via `npm test`; the `--experimental-vm-modules` flag is already baked into the `test` script.
+- **404 on a greeting path** → confirm the full path includes the `/api` prefix: `/api/greeting/evening` (not `/greeting/evening`).
+- **`console.error` stack traces during tests** → benign; they are intentional CORS-rejection logs from passing security tests, not failures.
 
 ---
 
-## Risk Assessment
+## 10. Appendices
 
-### Technical Risks
+### A. Command Reference
 
-| Risk | Severity | Likelihood | Mitigation |
-|------|----------|------------|------------|
-| Missing SSL certificates blocks HTTPS | Medium | High | Document certificate setup; provide self-signed option for development |
-| Rate limiting too aggressive for legitimate traffic | Low | Medium | Make limits environment-configurable; monitor 429 responses |
-| CSP blocking legitimate resources | Low | Low | CSP is configured with reasonable defaults; customizable via helmet config |
+| Command | Purpose |
+|---------|---------|
+| `npm ci` | Deterministic dependency install (381 packages) |
+| `npm install` | Install dependencies (may update lockfile) |
+| `npm start` | Start the server (`node src/index.js`) |
+| `npm run dev` | Start with auto-reload (nodemon) |
+| `npm test` | Run the full Jest + Supertest suite (142 tests) |
+| `npm run test:security` | Run the security test subset only |
+| `PORT=3999 node src/index.js` | Start on an isolated port |
+| `node --check <file>` | Static syntax check of a JS file |
+| `curl http://localhost:<port>/api/greeting/evening` | Smoke test the evening endpoint |
 
-### Security Risks
+### B. Port Reference
 
-| Risk | Severity | Likelihood | Mitigation |
-|------|----------|------------|------------|
-| Exposed environment secrets | High | Low | .gitignore excludes .env files; use secrets manager in production |
-| Weak TLS configuration | Medium | Low | TLS 1.2+ enforced; modern cipher suites configured |
-| Rate limit bypass via IP spoofing | Medium | Low | TRUST_PROXY configuration for proxy environments |
+| Port | Role | Source |
+|------|------|--------|
+| 3000 | HTTP (default) | `.env.example` `PORT=3000` |
+| 3443 | HTTPS (default, if certs present) | `.env.example` `HTTPS_PORT=3443` |
+| 3999 | Isolated port used for smoke testing in this assessment | ad-hoc `PORT` override |
 
-### Operational Risks
+### C. Key File Locations
 
-| Risk | Severity | Likelihood | Mitigation |
-|------|----------|------------|------------|
-| No monitoring/alerting | Medium | High | Implement logging infrastructure; add APM tooling |
-| No automated deployment | Medium | High | Create CI/CD pipeline; containerize application |
-| Certificate expiration | Medium | Medium | Set up certificate renewal automation |
+| File | Role | Disposition |
+|------|------|-------------|
+| `src/routes/greeting.routes.js` | Greeting router (both endpoints) | CREATE (79 LOC) |
+| `src/routes/index.js` | `/api` aggregator; mount + discovery object | UPDATE (+12/-2) |
+| `tests/routes/greeting.test.js` | Jest + Supertest tests | CREATE (101 LOC) |
+| `README.md` | "API Routes" documentation table | UPDATE (+2) |
+| `src/index.js` | Express bootstrap; mounts `app.use('/api', routes)` | Reference (unchanged) |
+| `src/routes/health.routes.js` | Modular-router exemplar | Reference (unchanged) |
+| `jest.config.js` | Test discovery + ESM config | Reference (unchanged) |
+| `package.json` / `package-lock.json` | Manifests (express verified, not mutated) | Reference (unchanged) |
 
-### Integration Risks
+### D. Technology Versions
 
-| Risk | Severity | Likelihood | Mitigation |
-|------|----------|------------|------------|
-| CORS blocking legitimate clients | Medium | Medium | Maintain accurate origin whitelist; test with all clients |
-| Rate limiting breaking automated integrations | Medium | Low | Provide API keys for trusted integrations (future enhancement) |
+| Technology | Version | Notes |
+|------------|---------|-------|
+| Node.js | v22.23.1 (req. ≥20.0.0) | Runtime |
+| npm | 11.1.0 | Package manager |
+| express | 4.22.1 (declared `^4.21.0`) | Core framework (installed, verified) |
+| helmet | 8.1.0 | Security headers |
+| cors | 2.8.5 | CORS policy |
+| express-rate-limit | 8.2.1 | Rate limiting |
+| express-validator | 7.3.1 | Input validation (unused by greeting routes) |
+| jest | 29.7.0 | Test runner |
+| supertest | 7.1.4 | HTTP assertion harness |
+| nodemon | 3.1.11 | Dev auto-reload |
+| package-lock | lockfileVersion 3 | Deterministic installs |
 
----
+### E. Environment Variable Reference
 
-## Files Inventory
+Sourced from `.env.example` (9 configuration keys). No new variables are introduced by this feature.
 
-### Created Files (21 total)
+| Variable | Example | Purpose |
+|----------|---------|---------|
+| `NODE_ENV` | `development` | Environment mode; `test` disables server auto-start |
+| `PORT` | `3000` | HTTP listen port |
+| `HTTPS_PORT` | `3443` | HTTPS listen port (if TLS enabled) |
+| TLS certificate paths | (cert/key file paths) | Enable HTTPS via `ssl.config.js` |
+| CORS allowed origins | (origin list) | Origin whitelist for CORS policy |
+| Trust-proxy toggle | `false` | Enable only behind a trusted reverse proxy |
 
-| File | Type | Lines | Purpose |
-|------|------|-------|---------|
-| package.json | Config | 44 | Dependency manifest |
-| package-lock.json | Config | 5,061 | Locked dependencies |
-| .gitignore | Config | 273 | Security file exclusions |
-| .env.example | Config | 164 | Environment template |
-| jest.config.js | Config | 46 | Test configuration |
-| src/index.js | Source | 344 | Main application entry |
-| src/config/cors.config.js | Source | 283 | CORS configuration |
-| src/config/helmet.config.js | Source | 262 | Security headers config |
-| src/config/rateLimit.config.js | Source | 295 | Rate limiting config |
-| src/config/ssl.config.js | Source | 376 | TLS/SSL configuration |
-| src/middleware/errorHandler.js | Source | 271 | Error handling middleware |
-| src/middleware/rateLimiter.js | Source | 213 | Rate limiter factory |
-| src/middleware/validator.js | Source | 545 | Validation chains |
-| src/routes/index.js | Source | 165 | Route aggregator |
-| src/routes/health.routes.js | Source | 161 | Health check endpoint |
-| tests/security/headers.test.js | Test | 298 | Security header tests |
-| tests/security/rateLimit.test.js | Test | 1,012 | Rate limiting tests |
-| tests/security/cors.test.js | Test | 750 | CORS policy tests |
-| tests/security/validation.test.js | Test | 1,464 | Input validation tests |
-| certificates/.gitkeep | Infra | 1 | TLS directory placeholder |
-| README.md | Docs | 531 | Security documentation |
+### F. Developer Tools Guide
 
-### Git Statistics
+- **Jest** — test runner; ESM enabled via `NODE_OPTIONS='--experimental-vm-modules'` (baked into `npm test`). Config in `jest.config.js` (`transform: {}`, `testMatch: **/tests/**/*.test.js`).
+- **Supertest** — issues in-process HTTP requests against the imported `app` without binding a persistent listener; assert on `response.text` for `text/plain` responses (`response.body` is `{}` for non-JSON).
+- **nodemon** — file-watching auto-reload for local development (`npm run dev`).
+- **`node --check`** — fast static syntax validation (no transpile step; the project is native ESM).
 
-- **Branch**: blitzy-ab87019a-95f6-437b-baa6-6ce86471cb01
-- **Total Commits**: 20
-- **Lines Added**: 12,558
-- **Lines Removed**: 1
-- **Working Tree**: Clean
+### G. Glossary
 
----
-
-## Conclusion
-
-The Secure Express.js API security enhancement project is **82% complete** with 75 hours of development work completed out of an estimated 91 total hours. All planned security features have been implemented and thoroughly tested:
-
-- ✅ Security headers via helmet.js
-- ✅ CORS protection with configurable origins
-- ✅ Rate limiting with draft-8 headers
-- ✅ Input validation and sanitization
-- ✅ HTTPS/TLS configuration (pending production certificates)
-- ✅ 100% test pass rate (140 tests)
-- ✅ Zero npm vulnerabilities
-
-**Remaining work (16 hours)** consists primarily of production deployment tasks:
-1. SSL certificate configuration
-2. Production environment setup
-3. CI/CD pipeline configuration
-4. Final security review
-
-The codebase is production-ready from an implementation perspective and requires only operational configuration for production deployment.
+| Term | Definition |
+|------|------------|
+| **Aggregator router** | `src/routes/index.js`, mounted at `/api`, which composes feature routers via `router.use()` |
+| **Discovery endpoint** | `GET /api`, returning a JSON map of available endpoints (extended to advertise the greeting routes) |
+| **`generalLimiter`** | The global "Standard" rate-limit tier applied to the `/api` pipeline and inherited by the greeting routes |
+| **ESM** | ECMAScript Modules (`import`/`export`); enabled by `"type": "module"` |
+| **Security inheritance** | New routes automatically receive trust-proxy, rate limiting, CORS, Helmet, and body parsing by mounting beneath `/api` — never duplicated |
+| **`notFoundHandler`** | Middleware returning HTTP 404 for unmatched routes |
+| **Path-to-production** | Standard human activities (review, merge, deploy verification, CI) required to ship completed engineering work |
