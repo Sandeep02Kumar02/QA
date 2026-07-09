@@ -20,12 +20,15 @@
  * - GET /api/health/ready - Readiness probe for container orchestration
  * - GET /api/health/live  - Liveness probe for container orchestration
  * - GET /api/health/info  - Application information
+ * - GET /api/greeting/evening - Returns "Good evening"
+ * - GET /api/greeting/hello   - Returns "Hello world"
  * 
  * @module routes
  */
 
 import { Router } from 'express';
 import healthRoutes from './health.routes.js';
+import greetingRoutes from './greeting.routes.js';
 import { validateRequest } from '../middleware/validator.js';
 
 /**
@@ -55,7 +58,9 @@ const router = Router();
  *     "health": "/api/health",
  *     "healthReady": "/api/health/ready",
  *     "healthLive": "/api/health/live",
- *     "healthInfo": "/api/health/info"
+ *     "healthInfo": "/api/health/info",
+ *     "greetingEvening": "/api/greeting/evening",
+ *     "greetingHello": "/api/greeting/hello"
  *   }
  * }
  */
@@ -69,7 +74,9 @@ router.get('/', (req, res) => {
       health: '/api/health',
       healthReady: '/api/health/ready',
       healthLive: '/api/health/live',
-      healthInfo: '/api/health/info'
+      healthInfo: '/api/health/info',
+      greetingEvening: '/api/greeting/evening',
+      greetingHello: '/api/greeting/hello'
     }
   });
 });
@@ -144,6 +151,9 @@ router.use('/health', healthRoutes);
  * 3. Export the router as default
  * 4. Apply route-specific rate limiting if needed
  */
+
+// Mount greeting routes at /api/greeting
+router.use('/greeting', greetingRoutes);
 
 /**
  * Re-export validateRequest middleware for convenience.
