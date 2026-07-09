@@ -308,6 +308,8 @@ npm audit fix
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
 | GET | `/api/` | API root endpoint | Standard |
+| GET | `/api/greeting/evening` | Returns "Good evening" | Standard |
+| GET | `/api/greeting/hello` | Returns "Hello world" | Standard |
 
 All API routes are protected by:
 - Security headers (helmet.js)
