@@ -3,8 +3,10 @@
  *
  * Provides a simple greeting endpoint that returns a "Good evening" response
  * as JSON. This module demonstrates the canonical router-module pattern used
- * throughout the secure Express.js API and is mounted under /api/good-evening
- * via the main route aggregator (src/routes/index.js).
+ * throughout the secure Express.js API. It is designed to be mounted under
+ * /good-evening by the main route aggregator (src/routes/index.js); once that
+ * mount is wired, the endpoint resolves at the composed public path
+ * /api/good-evening.
  *
  * Security Features:
  * - Public rate limiting (more permissive for lightweight public endpoints)
@@ -43,7 +45,9 @@ router.use(publicLimiter);
  * the API's response shape (success / message / timestamp). Takes no input and
  * performs no validation.
  *
- * @route GET /good-evening
+ * @route GET / - Executable leaf route defined by this router.
+ *   Intended future composed public path (after the aggregator mounts this
+ *   router at /good-evening under the /api base): GET /api/good-evening.
  * @returns {object} 200 - Greeting response
  * @example
  * // Response
