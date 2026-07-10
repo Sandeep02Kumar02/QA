@@ -2,17 +2,26 @@
 
 *This document analyzes the "user flows" of the `secure-express-api` service. Because the
 service is **headless and API-only** — it ships no graphical user interface, no
-authentication/authorization, and no persistence — the term "user flows" is reinterpreted
-throughout as **API-interaction flows**: the request/response paths, server-lifecycle
-transitions, and operational journeys travelled by API clients, monitoring probes,
-operators, and the reverse proxy. See [Section 1](#section-1--overview--architectural-reinterpretation)
-for the full rationale.*
+authentication/authorization, and no persistence (each verified absent across the
+enumerated repository surface and confirmed out-of-scope/deferred by the technical
+specification `[blitzy/documentation/Technical Specifications.md:L967-L979, L1037-L1043]`) —
+the term "user flows" is reinterpreted throughout as **API-interaction flows**: the
+request/response paths, server-lifecycle transitions, and operational journeys travelled by
+API clients, monitoring probes, operators, and the reverse proxy. See
+[Section 1](#section-1--overview--architectural-reinterpretation) for the full rationale.*
 
 > **Evidence & scope.** This is a **read-only** analysis. No application code was created,
 > modified, or deleted to produce it; the only artifact introduced is this document. Every
-> factual claim about the system resolves to a `[path:locator]` citation into the actual
-> source (for example `[src/index.js:L143]`). Behavior is established from source and
-> corroborated by the existing `tests/security/*.test.js` suites (140 tests total).
+> positive factual claim about the system resolves to a `[path:locator]` citation into the
+> actual source (for example `[src/index.js:L143]`). Repository-wide **negatives** (e.g. the
+> absence of authentication, persistence, domain endpoints, or a machine-readable API
+> contract) are stated as **verified absence across the enumerated repository surface** — the
+> complete source/config/test/manifest set catalogued in the Agent Action Plan — and are
+> cited both to the exhaustive active surface that would otherwise contain them and to the
+> authoritative technical-specification scope sections
+> `[blitzy/documentation/Technical Specifications.md:L967-L979, L1037-L1043]`. Behavior is
+> established from source and corroborated by the existing `tests/security/*.test.js` suites
+> (140 tests total).
 
 ---
 
@@ -35,13 +44,23 @@ for the full rationale.*
 ## Section 1 — Overview & Architectural Reinterpretation
 
 A single architectural fact governs this entire analysis: `secure-express-api` is a
-**headless, API-only Express service** `[package.json:L2-L6]`. It exposes only read-only
-service-discovery and health endpoints and intentionally ships **no GUI, no
-authentication/authorization, and no persistence layer**. The technical specification
-records the original constraint C-003 "No authentication/authorization" and marks it
+**headless, API-only Express service** `[package.json:L2-L6]`. Its complete active surface
+is the read-only `GET /api` discovery endpoint `[src/routes/index.js:L62-L75]` plus the four
+health `GET`s mounted at `/api/health` `[src/routes/index.js:L91]`,
+`[src/routes/health.routes.js:L57-L159]`; the middleware pipeline that fronts them contains
+**no** authentication or authorization stage `[src/index.js:L64-L164]`. It therefore
+intentionally ships **no GUI, no authentication/authorization, and no persistence layer** —
+each verified absent across the enumerated repository surface and, in the technical
+specification, listed **Explicitly Out of Scope** (Frontend/UI components, authentication
+systems, database integration, business logic)
+`[blitzy/documentation/Technical Specifications.md:L967-L979]` and **deferred to future
+phases** `[blitzy/documentation/Technical Specifications.md:L1037-L1043]`. The specification
+also records the original constraint C-003 "No authentication/authorization" and marks it
 **ACKNOWLEDGED** — the security middleware added to the project is explicitly distinguished
 from an authentication system `[blitzy/documentation/Technical Specifications.md:L228, L1054]`.
-There is no GUI code, no domain/business logic, and no database anywhere in the tree.
+Consistent with this, there is no GUI code, no domain/business logic, and no database
+anywhere in the enumerated tree — the only domain-route references that exist are
+commented-out examples `[src/routes/index.js:L94-L146]`.
 
 Because there is no screen-based interface, the conventional notion of a "user flow"
 (screen-to-screen navigation by a human end-user) has no counterpart here. This analysis
@@ -78,7 +97,7 @@ flowchart LR
     RP["Reverse Proxy (TRUST_PROXY)"]
     subgraph API["secure-express-api"]
         MW["Security Middleware Pipeline"]
-        R["Routes: GET /api and /api/health"]
+        R["Routes: GET /api + /api/health subtree (/, /ready, /live, /info)"]
     end
     C -->|"HTTP or HTTPS GET"| MW
     P -->|"GET /api/health/ready and /live"| MW
@@ -121,17 +140,23 @@ The five HTTP endpoints are **all `GET`** and **all read-only**. Health routes a
 ## Section 3 — Actor / Role Model
 
 **Deliberate absence of identity.** The service defines **no authentication, no
-authorization, no accounts, and no roles**. There is no auth middleware in the pipeline, and
-there are no login, session, or token routes. The only identity-adjacent setting is the
-trust-proxy toggle, which merely controls how the client IP is extracted for rate limiting
-`[src/index.js:L64-L66]`. This is intentional per the acknowledged constraint C-003
-`[blitzy/documentation/Technical Specifications.md:L228, L1054]`. Consequently the "roles"
+authorization, no accounts, and no roles**. This is a *verified absence across the enumerated
+repository surface*: the complete application middleware chain contains only rate-limiting,
+CORS, Helmet, body-parsing, routing, and error handling — **no** authentication or
+authorization stage `[src/index.js:L64-L164]`; and the complete active route surface is the
+`/api` discovery endpoint and the health sub-tree only, with **no** login, session, or token
+route `[src/routes/index.js:L62-L91]`, `[src/routes/health.routes.js:L57-L159]`. The only
+identity-adjacent setting is the trust-proxy toggle, which merely controls how the client IP
+is extracted for rate limiting `[src/index.js:L64-L66]`. This is intentional per the
+acknowledged constraint C-003 `[blitzy/documentation/Technical Specifications.md:L228, L1054]`
+and the specification's Explicitly-Out-of-Scope authentication entry
+`[blitzy/documentation/Technical Specifications.md:L970, L1039]`. Consequently the "roles"
 that interact with the system are **implicit actors** distinguished by *how* they call the
 API, not by any credential or permission the code enforces.
 
 | Actor | Interacts via | Evidence |
 |-------|---------------|----------|
-| Anonymous API client / integrator | Calls `GET /api` and the health endpoints over HTTP/HTTPS; no credentials required | `[src/routes/index.js:L62-L75]` |
+| Anonymous API client / integrator | Calls `GET /api` and the health endpoints over HTTP/HTTPS; no credentials required (no auth stage exists in the pipeline to demand them) | `[src/routes/index.js:L62-L75]`, `[src/routes/health.routes.js:L57-L159]`, `[src/index.js:L64-L164]` |
 | Orchestrator / monitoring probe | Kubernetes/Docker/load-balancer calling `/api/health/ready` (readiness) and `/api/health/live` (liveness) | `[src/routes/health.routes.js:L88-L139]` |
 | Operator / DevOps | Configures environment and launches the process; consumes `console` startup logs | `[src/index.js:L239-L268]`, `[.env.example:L29-L133]` |
 | Reverse proxy | When `TRUST_PROXY==='true'` (or production), Express trusts one proxy hop for client-IP extraction | `[src/index.js:L64-L66]`, `[.env.example:L118-L133]` |
@@ -186,9 +211,11 @@ flowchart TD
     G --> H["7. Router mounted at /api"]
     H --> I{"Route matched?"}
     I -->|Yes| J["Route handler"]
-    I -->|No| K["8. notFoundHandler returns 404"]
-    J --> L["9. errorHandler (on thrown error)"]
-    K --> L
+    I -->|No| K["8. notFoundHandler: next(err) with status 404"]
+    J -->|"responds directly"| S["Success response to client (2xx)"]
+    J -->|"throws / next(err)"| L["9. errorHandler (error-only middleware)"]
+    K -->|"next(err)"| L
+    L --> R2["Error envelope to client"]
 ```
 
 A time-ordered view of a successful traversal is given by
@@ -213,26 +240,60 @@ enumerated below with its condition, outcomes, and evidence.
 | HTTPS start gate | `isProduction \|\| hasSSLCredentials()` | Start HTTPS listener / HTTP-only | `[src/index.js:L248-L249]`, `[src/config/ssl.config.js:L166-L180]` |
 | Error-type classification | Error shape inspected in order | Maps to `400`/`429`/CORS/mapped-status/`500` | `[src/middleware/errorHandler.js:L29-L120]` (detailed in [Section 6](#section-6--error-scenario-catalog)) |
 
-**Diagram 4 — Consolidated Decision Flow.** Key branch points and their status outcomes
+**Diagram 4 — Consolidated Decision Flow.** All branch points from the table above and
+their outcomes — the two lifecycle decisions (trust-proxy selection and the HTTPS start
+gate), the per-request decisions, the readiness `200`/`503` branch, and the centralized
+error-type classification `[src/index.js:L64-L66, L117-L131, L248-L249]`,
 `[src/config/rateLimit.config.js:L93-L119]`, `[src/config/cors.config.js:L127-L154]`,
-`[src/index.js:L117-L131]`, `[src/middleware/validator.js:L32-L52]`:
+`[src/config/ssl.config.js:L166-L180]`, `[src/routes/health.routes.js:L99-L113]`,
+`[src/middleware/validator.js:L32-L52]`, `[src/middleware/errorHandler.js:L29-L120]`:
 
 ```mermaid
 flowchart TD
+    subgraph LC["Startup / lifecycle decisions"]
+        TP{"TRUST_PROXY==='true' or production?"}
+        TP -->|Yes| TP1["trust proxy = 1 (one hop)"]
+        TP -->|No| TP2["no proxy trust"]
+        HG{"production or hasSSLCredentials()?"}
+        HG -->|Yes| HG1["start HTTPS listener"]
+        HG -->|No| HG2["HTTP-only"]
+    end
     A["Request"] --> B{"Rate limit: skip path, whitelist, or dev localhost?"}
-    B -->|Skip| D["CORS check"]
+    B -->|Skip| D{"Origin allowed?"}
     B -->|Count| C{"Over limit?"}
-    C -->|Yes| C1["429 Too Many Requests"]
+    C -->|Yes| C1["429 sent directly by limiter"]
     C -->|No| D
-    D --> E{"Origin allowed?"}
-    E -->|No| E1["CORS error (defaults to 500 - see finding)"]
-    E -->|Yes| F{"Body parses? JSON object/array under 100kb"}
-    F -->|No| F1["400 or 413"]
+    D -->|No| E1["CORS reject: next(err)"]
+    D -->|Yes| F{"Body parses? JSON object/array under 100kb"}
+    F -->|"malformed"| F1["400 Bad Request"]
+    F -->|"oversize"| F2["413 Payload Too Large"]
     F -->|Yes| G{"Route matched?"}
-    G -->|No| G1["404 Not Found"]
-    G -->|Yes| H{"Validation present and failing?"}
-    H -->|Yes| H1["400 Validation failed"]
-    H -->|No| I["Handler executes returns 200"]
+    G -->|No| G1["notFoundHandler: next(err) 404"]
+    G -->|Yes| RT{"Which route?"}
+    RT -->|"GET /api, /api/health, /live, /info"| I200["200 JSON"]
+    RT -->|"GET /api/health/ready"| RD{"allChecksPass?"}
+    RD -->|Yes| RD200["200 ready"]
+    RD -->|"No - currently unreachable"| RD503["503 not_ready"]
+    RT -->|"validation-wired route (none active)"| V{"Validation passes?"}
+    V -->|Yes| I200
+    V -->|No| V1["400 sent directly by validateRequest"]
+    E1 --> EC
+    F1 --> EC
+    F2 --> EC
+    G1 --> EC
+    subgraph ECG["Error-type classification (errorHandler)"]
+        EC{"Error shape?"}
+        EC -->|"array() / errors[]"| ECv["Validation body"]
+        EC -->|"429 / rate_limit"| ECr["Rate-limit body"]
+        EC -->|"message includes cors"| ECc["CORS_ERROR body (status 500)"]
+        EC -->|"isOperational / status"| ECo["Mapped HTTP status"]
+        EC -->|unknown| ECu["500 Internal Server Error"]
+    end
+    ECv --> SEND["Error envelope to client"]
+    ECr --> SEND
+    ECc --> SEND
+    ECo --> SEND
+    ECu --> SEND
 ```
 
 ---
@@ -248,7 +309,7 @@ trigger, response shape, and evidence.
 | **413 Payload Too Large** | Request body exceeds the `100kb` limit on either body parser | Error envelope via `errorHandler` | `[src/index.js:L117-L120, L128-L131]` |
 | **429 Too Many Requests** | Any limiter (general/auth/public) exceeded | `{ success:false, message, error:'*_RATE_LIMIT_EXCEEDED', retryAfter, ... }`; draft-8 `RateLimit` headers advertised | `[src/middleware/rateLimiter.js:L33-L46, L88-L103, L122-L136]`, `[src/config/rateLimit.config.js:L171]` |
 | **404 Not Found** | Unmatched route via `notFoundHandler` (creates an operational `Error` with `status=404`) | Error envelope; message `Route not found: <method> <url>` | `[src/middleware/errorHandler.js:L221-L226]` |
-| **500 Internal Server Error** | Unknown/unclassified errors default; **also the CORS-rejection default** (see [Section 9](#section-9--missing-states-bottlenecks--optimization-opportunities)) | Sanitized envelope in production; detailed (with `stack`) in development | `[src/middleware/errorHandler.js:L180]`, `[src/middleware/errorHandler.js:L109-L116]` |
+| **500 Internal Server Error** | Unknown/unclassified errors default; **also the CORS-rejection default** (see [Section 9](#section-9--missing-states-bottlenecks--optimization-opportunities)) | Sanitized base envelope in production; in development a `stack` is added **only** for *unclassified* errors that reach the development fallback — classified branches (validation, rate-limit, CORS, operational, status-bearing) never include a `stack` | `[src/middleware/errorHandler.js:L180]`, `[src/middleware/errorHandler.js:L109-L119]` |
 | **503 Service Unavailable** | Readiness not-ready branch | `{ status:'not_ready', timestamp, checks }` | `[src/routes/health.routes.js:L107-L113]` (currently **unreachable**) |
 
 **Status normalization.** The error handler derives the status as
@@ -260,33 +321,68 @@ to prevent internal-detail leakage `[src/middleware/errorHandler.js:L188-L190]`.
 **Error envelope.** The base response is
 `{ success:false, message, timestamp, path, method }` `[src/middleware/errorHandler.js:L29-L36]`,
 extended per error type (e.g. `errors[]` for validation, `error:'CORS_ERROR'` for blocked
-origins). A `stack` field is included **only** in development
-`[src/middleware/errorHandler.js:L109-L116]`. Note the classifier matches a CORS error by
-its message containing "cors" `[src/middleware/errorHandler.js:L67-L73]`, so a blocked
-origin yields a body labelled `CORS_ERROR` even though its **status** defaults to `500`.
+origins). A `stack` field is appended **only** by the *unclassified development fallback*
+`[src/middleware/errorHandler.js:L109-L116]` — reached solely when an error matches none of
+the earlier classified branches **and** `NODE_ENV` is not production. Every classified
+branch (validation `array()`/`errors[]`, rate-limit, CORS, operational, and
+`status`/`statusCode`-bearing errors) returns its specialized envelope **without** a `stack`
+in both development and production `[src/middleware/errorHandler.js:L39-L106]`. Note the
+classifier matches a CORS error by its message containing "cors"
+`[src/middleware/errorHandler.js:L67-L73]`, so a blocked origin yields a body labelled
+`CORS_ERROR` even though its **status** defaults to `500`.
 
 **Validation path independence.** `validateRequest` responds `400` **directly**
 (`res.status(400).json(...)`) and does **not** forward the error to `errorHandler`
 `[src/middleware/validator.js:L35-L46]`; the validation `400` path is therefore independent
 of the centralized error handler.
 
-**Diagram 5 — Error-Handling Flow.** Classification order and response shaping
-`[src/middleware/errorHandler.js:L29-L120, L180-L190]`:
+**Diagram 5 — Error-Handling Flow.** The centralized handler derives the **status** and the
+response **body independently** and merges them at the final send. The status comes from
+`err.status || err.statusCode || 500` with range coercion and production `5xx`
+normalization `[src/middleware/errorHandler.js:L180-L190]`; the body is chosen by the
+ordered classifier in `formatErrorResponse` `[src/middleware/errorHandler.js:L29-L119]`.
+The active `validateRequest` `400` is shown separately because it responds directly and
+never enters this handler `[src/middleware/validator.js:L35-L46]`. Note the two tracks are
+orthogonal: an array-shaped error with **no** status yields a *validation body* but a `500`
+*status* (the body classifier does not set the status):
 
 ```mermaid
 flowchart TD
-    A["Error reaches errorHandler"] --> B{"Type?"}
-    B -->|"express-validator array()"| C["400 Validation failed"]
-    B -->|"errors[] array"| C
-    B -->|"429 or rate_limit"| D["429 Too Many Requests"]
-    B -->|"message includes cors"| E["CORS_ERROR (status defaults 500)"]
-    B -->|"isOperational / status / statusCode"| F["Mapped HTTP status"]
-    B -->|"unknown"| G["500 Internal Server Error"]
-    C --> H{"NODE_ENV?"}
-    F --> H
-    G --> H
-    H -->|development| I["Include stack and details"]
-    H -->|production| J["Sanitized; 5xx forced to 500"]
+    DV1["Active validateRequest finds errors"] -->|"bypasses centralized handler"| DV2["res.status(400).json(...) sent directly"]
+    A["Error forwarded via next(err)"] --> LOG["logError() to console.error"]
+    LOG --> ST["Status derivation"]
+    LOG --> BODY["Body classification"]
+    ST --> ST1["statusCode = err.status || err.statusCode || 500"]
+    ST1 --> ST2{"status < 100 or > 599?"}
+    ST2 -->|Yes| ST3["coerce to 500"]
+    ST2 -->|No| ST4["keep status"]
+    ST3 --> ST5{"production and status >= 500?"}
+    ST4 --> ST5
+    ST5 -->|Yes| ST6["force 500"]
+    ST5 -->|No| ST7["final status"]
+    BODY --> B1{"array() or errors[]?"}
+    B1 -->|Yes| BV["Validation body (Validation failed)"]
+    B1 -->|No| B2{"429 / rate_limit?"}
+    B2 -->|Yes| BR["RATE_LIMIT_EXCEEDED body"]
+    B2 -->|No| B3{"message includes cors?"}
+    B3 -->|Yes| BC["CORS_ERROR body"]
+    B3 -->|No| B4{"isOperational?"}
+    B4 -->|Yes| BO["operational message + code"]
+    B4 -->|No| B5{"status or statusCode present?"}
+    B5 -->|Yes| BH["mapped HTTP message"]
+    B5 -->|No| B6{"development?"}
+    B6 -->|"Yes (unclassified fallback)"| BD["message + stack"]
+    B6 -->|No| BS["sanitized base envelope"]
+    ST6 --> SEND["res.status(statusCode).json(body)"]
+    ST7 --> SEND
+    BV --> SEND
+    BR --> SEND
+    BC --> SEND
+    BO --> SEND
+    BH --> SEND
+    BD --> SEND
+    BS --> SEND
+    SEND --> Z["Response to client"]
 ```
 
 ---
@@ -384,27 +480,37 @@ In development, the default development origins (`localhost`/`127.0.0.1` on port
 `3000/5173/5174/8080`) are merged with any configured origins
 `[src/config/cors.config.js:L41-L50, L88-L100]`.
 
-**Diagram 6 — Request/Response Sequence.** Time-ordered traversal for a successful health
-call `[src/index.js:L64-L164]`, `[src/routes/health.routes.js:L57-L62]`:
+**Diagram 6 — Request/Response Sequence.** Time-ordered traversal of a health call,
+including the route-level `publicLimiter` applied by the health sub-router and an
+`alt`/`else` split so the successful `200` and the thrown-error path are shown as mutually
+exclusive outcomes of a single request (not as two responses to the same call)
+`[src/index.js:L64-L164]`, `[src/routes/health.routes.js:L34, L57-L62]`,
+`[src/middleware/errorHandler.js:L175-L203]`:
 
 ```mermaid
 sequenceDiagram
     actor Client
-    participant L as generalLimiter
+    participant GL as generalLimiter
     participant CO as cors
     participant HE as helmet
     participant BP as bodyParser
-    participant RT as Router
+    participant RT as Router (/api)
+    participant PL as publicLimiter
+    participant HH as health handler
     participant EH as errorHandler
-    Client->>L: GET /api/health
-    L->>CO: within limit
+    Client->>GL: GET /api/health
+    GL->>CO: within limit
     CO->>HE: origin allowed
     HE->>BP: security headers set
     BP->>RT: parsed request
-    RT-->>Client: 200 JSON (health status)
-    Note over RT,EH: On any thrown error, errorHandler formats the response
-    RT->>EH: error (if any)
-    EH-->>Client: JSON error envelope (400/404/429/500)
+    RT->>PL: route matched (/api/health)
+    PL->>HH: within public limit
+    alt success
+        HH-->>Client: 200 JSON (health status)
+    else error thrown / next(err)
+        HH->>EH: forward error
+        EH-->>Client: JSON error envelope (400/404/429/500)
+    end
 ```
 
 ---
@@ -419,9 +525,9 @@ analysis; the corresponding suggestions are prioritized in
 
 | # | Finding | Evidence |
 |---|---------|----------|
-| 1 | **Authentication/authorization entirely absent** despite a dedicated `authLimiter` (production 5 req / 15 min) and CORS advertising `credentials:true` plus the `Authorization` header — a **configured-but-unwired** capability. | `[src/middleware/rateLimiter.js:L88-L103]`, `[src/config/rateLimit.config.js:L211-L245]`, `[src/config/cors.config.js:L200, L212]` |
-| 2 | **Business/domain endpoints absent** — only commented-out `/users`, `/products`, `/orders` examples remain; the active surface is discovery + health `GET`s only. | `[src/routes/index.js:L93-L146]` |
-| 3 | **Validation toolkit fully exported but consumed by zero active routes** — `validateRequest` and the validator/sanitizer chains are exported but never applied to a live endpoint. | `[src/middleware/validator.js:L518-L545]` |
+| 1 | **Authentication/authorization entirely absent** (verified across the enumerated surface: no auth stage in the pipeline, no auth routes) despite a dedicated `authLimiter` (production 5 req / 15 min) and CORS advertising `credentials:true` plus the `Authorization` header — a **configured-but-unwired** capability. | Absence: `[src/index.js:L64-L164]`, `[src/routes/index.js:L62-L91]`, `[blitzy/documentation/Technical Specifications.md:L970, L1039]`. Configured-but-unwired: `[src/middleware/rateLimiter.js:L88-L103]`, `[src/config/rateLimit.config.js:L211-L245]`, `[src/config/cors.config.js:L200, L212]` |
+| 2 | **Business/domain endpoints absent** — the active surface is discovery + health `GET`s only; only commented-out `/users`, `/products`, `/orders` examples remain. | Active surface: `[src/routes/index.js:L62-L91]`, `[src/routes/health.routes.js:L57-L159]`. Commented-out examples: `[src/routes/index.js:L94-L146]`. Out-of-scope: `[blitzy/documentation/Technical Specifications.md:L971, L973]` |
+| 3 | **Validation toolkit fully exported but consumed by zero active routes** — `validateRequest` and the validator/sanitizer chains are exported, imported into the route aggregator, and only **re-exported**; they are never applied to a live endpoint. | Exported: `[src/middleware/validator.js:L519-L545]`. Imported then only re-exported (never applied): `[src/routes/index.js:L29, L155]`. Active routes apply no validation: `[src/routes/index.js:L62-L91]`, `[src/routes/health.routes.js:L57-L159]` |
 | 4 | **Readiness `503` branch is unreachable** — `checks.server` is hardcoded `'ok'`, so `allChecksPass` is always true and the not-ready path can never execute. | `[src/routes/health.routes.js:L90-L96, L99-L113]` |
 
 ### Bottlenecks / inconsistencies
@@ -431,8 +537,8 @@ analysis; the corresponding suggestions are prioritized in
 | 5 | **Rate-limiter `skip()` never matches the real health paths.** It checks `req.path` against `'/health'`, `'/healthz'`, `'/ready'`, but health routes are mounted under `/api/health` and `generalLimiter` runs app-level, so the paths seen are `/api/health*` and the skip conditions never fire. | `[src/config/rateLimit.config.js:L93-L97]` vs `[src/routes/index.js:L91]`, `[src/index.js:L79]` |
 | 6 | **CORS rejection returns `500`, not `403`.** The origin validator rejects with a plain `Error` that has no status; the error handler defaults it to `500`. (The response body is still labelled `CORS_ERROR`, but the status is `500`.) | `[src/config/cors.config.js:L152-L153]`, `[src/middleware/errorHandler.js:L180]`, `[src/middleware/errorHandler.js:L67-L73]` |
 | 7 | **No `405 Method Not Allowed` handling** — non-`GET` requests to existing paths fall through to `404`. The `httpErrors` map even lists `405`, but nothing generates it. | `[src/middleware/errorHandler.js:L92]` |
-| 8 | **Observability limited to `console.log`/`console.error`** — no structured logging, correlation IDs, or metrics. | `[src/middleware/errorHandler.js:L151]` |
-| 9 | **No machine-readable API contract** (OpenAPI/Swagger); discovery is only the `/api` JSON payload. | `[src/routes/index.js:L62-L75]` |
+| 8 | **Observability limited to `console.log`/`console.error`** — no structured logging, correlation IDs, or metrics (verified across the repository surface: all logging is `console.*` at startup, on process events, and in the error logger; no logging/metrics dependency exists in the manifest, and logging infrastructure is explicitly out-of-scope/deferred in the specification). | Startup/process logging: `[src/index.js:L189-L268, L282-L322]`. Error logging: `[src/middleware/errorHandler.js:L128-L151]`. No logging/metrics dependency: `[package.json:L32-L43]`. Spec: `[blitzy/documentation/Technical Specifications.md:L976, L1041]` |
+| 9 | **No machine-readable API contract** (OpenAPI/Swagger); discovery is only the `/api` JSON payload (verified across the enumerated surface: no OpenAPI/Swagger dependency in the manifest). | `[src/routes/index.js:L62-L75]`, `[package.json:L32-L43]` |
 | 10 | **`unhandledRejection` logs only** — it neither shuts down nor alerts, so a rejected promise can leave the process in an undefined state silently. | `[src/index.js:L319-L322]` |
 | 11 | *(Supplementary)* **Documentation drift.** `README.md` shows `curl http://localhost:3000/health` and a `/health` endpoint row, but the live route is `/api/health`, so the README example would `404`. Additionally `HTTPS_PORT` is `3443` in `.env.example` versus the code default `443`. | `[README.md:L209, L289-L310]`, `[src/index.js:L143]`, `[src/routes/index.js:L91]`, `[.env.example:L47]`, `[src/index.js:L51]` |
 
@@ -448,11 +554,11 @@ Each item is resolved against the codebase below.
 
 | Flow | Applicable? | Justification + evidence |
 |------|-------------|--------------------------|
-| **Authentication** | **Closest applicable** (configured-but-unwired) | Supporting configuration exists — a dedicated `authLimiter` (production 5 req / 15 min) `[src/middleware/rateLimiter.js:L88-L103]`, `[src/config/rateLimit.config.js:L211-L245]`, and CORS advertising `credentials:true` plus the `Authorization` header `[src/config/cors.config.js:L200, L212]` — but **no login/register/token/session routes exist** `[src/routes/index.js:L62-L146]`. Documented as a primary missing state. |
-| **Onboarding** | **Not applicable** | No UI, no user accounts, and no persistence layer to onboard into. |
-| **Checkout** | **Not applicable** | No domain/commerce endpoints; only commented-out examples remain `[src/routes/index.js:L93-L146]`. |
-| **Job creation** | **Not applicable** | No job/domain resources, controllers, or queue in the codebase. |
-| **Administration** | **Not applicable** | No admin console, no authentication, and no roles `[src/index.js:L64-L66]`. |
+| **Authentication** | **Closest applicable** (configured-but-unwired) | Supporting configuration exists — a dedicated `authLimiter` (production 5 req / 15 min) `[src/middleware/rateLimiter.js:L88-L103]`, `[src/config/rateLimit.config.js:L211-L245]`, and CORS advertising `credentials:true` plus the `Authorization` header `[src/config/cors.config.js:L200, L212]` — but **no login/register/token/session routes exist** on the active surface `[src/routes/index.js:L62-L91]` (only commented-out examples `[src/routes/index.js:L94-L146]`), and it is Explicitly Out of Scope / deferred `[blitzy/documentation/Technical Specifications.md:L970, L1039]`. Documented as a primary missing state. |
+| **Onboarding** | **Not applicable** | No UI, no user accounts, and no persistence to onboard into — the active surface has no account/onboarding route `[src/routes/index.js:L62-L91]`, and Frontend/UI, user management, and database integration are Explicitly Out of Scope / deferred `[blitzy/documentation/Technical Specifications.md:L971-L974, L1040]`. |
+| **Checkout** | **Not applicable** | No domain/commerce endpoints; the active surface is discovery + health only `[src/routes/index.js:L62-L91]` and the only domain-route references are commented-out examples `[src/routes/index.js:L94-L146]`; business-logic implementation is Explicitly Out of Scope `[blitzy/documentation/Technical Specifications.md:L973]`. |
+| **Job creation** | **Not applicable** | No job/domain resources, controllers, or queue — the active surface defines none `[src/routes/index.js:L62-L91]` and business-logic implementation is Explicitly Out of Scope `[blitzy/documentation/Technical Specifications.md:L973]`. |
+| **Administration** | **Not applicable** | No admin console, no authentication, and no roles — the pipeline has no auth/authz stage `[src/index.js:L64-L164]`, the active surface has no admin route `[src/routes/index.js:L62-L91]`, and authentication is Explicitly Out of Scope `[blitzy/documentation/Technical Specifications.md:L970]`. |
 
 No flow is fabricated; items with no counterpart in the code are marked Not Applicable with
 justification.
@@ -470,12 +576,12 @@ read-only analysis), evidence-cited, and prioritized `P1` (highest) → `P3`.
 | **P1** | Fix the rate-limiter `skip()` to match the real health paths (`/api/health*`), or apply the limiter at the router level. | The current `skip()` never fires, so health probes are counted against the general limit. | `[src/config/rateLimit.config.js:L93-L97]` vs `[src/routes/index.js:L91]` |
 | **P1** | Return `403` for CORS rejections by assigning a status to the CORS error. | Blocked cross-origin requests currently default to `500`, misrepresenting the client-facing contract. | `[src/config/cors.config.js:L152-L153]`, `[src/middleware/errorHandler.js:L180]` |
 | **P2** | Implement real readiness checks so the `503` branch is reachable. | The hardcoded `checks.server='ok'` makes readiness always report ready, defeating the probe's purpose. | `[src/routes/health.routes.js:L90-L113]` |
-| **P2** | Wire the validation toolkit to routes as endpoints are added. | The exported validators/sanitizers currently protect no live route. | `[src/middleware/validator.js:L518-L545]` |
+| **P2** | Wire the validation toolkit to routes as endpoints are added. | The exported validators/sanitizers currently protect no live route. | `[src/middleware/validator.js:L519-L545]`, `[src/routes/index.js:L62-L91]` |
 | **P2** | Add `405 Method Not Allowed` handling for non-`GET` on existing paths. | Non-`GET` requests silently become `404`; the `405` mapping already exists but is never produced. | `[src/middleware/errorHandler.js:L92]` |
-| **P2** | Introduce structured logging, correlation IDs, and metrics. | Current observability is `console` output only, limiting traceability and monitoring. | `[src/middleware/errorHandler.js:L151]` |
+| **P2** | Introduce structured logging, correlation IDs, and metrics. | Current observability is `console` output only (startup, process events, and the error logger), with no logging/metrics dependency in the manifest — limiting traceability and monitoring. | `[src/index.js:L189-L268, L282-L322]`, `[src/middleware/errorHandler.js:L128-L151]`, `[package.json:L32-L43]` |
 | **P3** | Publish an OpenAPI/Swagger contract. | Discovery is only the `/api` JSON payload; a machine-readable contract improves DX. | `[src/routes/index.js:L62-L75]` |
 | **P3** | Make `unhandledRejection` alert and/or shut down deliberately. | Logging only can leave the process in an undefined state after a rejected promise. | `[src/index.js:L319-L322]` |
-| **P3** | Reconcile the README `/health` examples and the `HTTPS_PORT` default with the actual code. | The README `/health` example would `404` against the live `/api/health`, and `HTTPS_PORT` differs (`3443` vs `443`). | `[README.md:L209, L289-L310]`, `[src/index.js:L51]` |
+| **P3** | Reconcile the README `/health` examples and the `HTTPS_PORT` default with the actual code. | The README `/health` example would `404` against the live path — routes mount at `/api` and health at `/health`, so the real endpoint is `/api/health` — and `HTTPS_PORT` differs (`3443` vs `443`). | `[README.md:L209, L289-L310]`, `[src/index.js:L143]`, `[src/routes/index.js:L91]`, `[src/index.js:L51]` |
 
 ### Test corroboration
 
