@@ -97,13 +97,13 @@ router.use('/health', healthRoutes);
 
 /**
  * Mount Greeting Route
- * 
+ *
  * The greeting router is mounted at /good-evening and includes:
  * - GET /api/good-evening - Returns a "Good evening" greeting
- * 
+ *
  * This route uses public rate limiting (30 requests/minute) for parity with
  * the health routes and inherits the global security middleware pipeline.
- * 
+ *
  * @see greeting.routes.js for the endpoint implementation
  */
 router.use('/good-evening', greetingRoutes); // -> GET /api/good-evening
