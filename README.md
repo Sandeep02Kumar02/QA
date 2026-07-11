@@ -52,7 +52,6 @@ This application implements a comprehensive security middleware stack following 
 ### HTTPS/TLS Support
 - TLS 1.2+ encryption for data in transit
 - Configurable certificate paths
-- Automatic HTTP to HTTPS redirect option
 - Modern cipher suite support
 
 ## Prerequisites
@@ -197,8 +196,15 @@ npm start
 |--------|---------|-------------|
 | `start` | `node src/index.js` | Start production server |
 | `dev` | `nodemon src/index.js` | Start development server with hot reload |
-| `test` | `jest` | Run all tests |
-| `test:security` | `jest tests/security` | Run security tests only |
+| `test` | `NODE_OPTIONS='--experimental-vm-modules' jest` | Run all tests |
+| `test:security` | `NODE_OPTIONS='--experimental-vm-modules' jest tests/security` | Run security tests only |
+
+**Windows (PowerShell) note:** The `test` and `test:security` scripts use Unix inline-environment-variable syntax that `cmd.exe` and PowerShell do not recognize (running `npm test` there fails with `'NODE_OPTIONS' is not recognized`). On Windows, run the tests with:
+
+```powershell
+$env:NODE_OPTIONS='--experimental-vm-modules'; npx jest                 # all tests
+$env:NODE_OPTIONS='--experimental-vm-modules'; npx jest tests/security  # security tests only
+```
 
 ### Verifying the Server is Running
 
@@ -206,10 +212,10 @@ After starting the application, verify it's running:
 
 ```bash
 # Health check endpoint (HTTP)
-curl http://localhost:3000/health
+curl http://localhost:3000/api/health
 
 # Health check endpoint (HTTPS)
-curl -k https://localhost:3443/health
+curl -k https://localhost:3443/api/health
 ```
 
 Expected response:
@@ -292,14 +298,13 @@ npm audit fix
 
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
-| GET | `/health` | Application health status | Standard |
+| GET | `/api/health` | Application health status | Standard |
 
 **Response:**
 ```json
 {
   "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 12345
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -308,6 +313,9 @@ npm audit fix
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
 | GET | `/api/` | API root endpoint | Standard |
+| GET | `/api/good-evening` | Returns a "Good evening" greeting | Standard |
+
+> **Note:** The "Standard" label above refers to the shared general API rate limiter (100 requests / 15 minutes in production; 1000 / minute in development). The public endpoints — `/api/health` (and its `/ready`, `/live`, `/info` variants) and `/api/good-evening` — apply an **additional, stricter public rate limiter** (30 requests / minute in production; 300 / minute in development) stacked on top of the general limiter.
 
 All API routes are protected by:
 - Security headers (helmet.js)
@@ -326,10 +334,12 @@ This application uses helmet.js v8.1.0 to set the following security headers:
 | Content-Security-Policy | `default-src 'self'` | Prevents XSS and code injection attacks |
 | X-Frame-Options | `SAMEORIGIN` | Prevents clickjacking by blocking iframe embedding |
 | X-Content-Type-Options | `nosniff` | Prevents MIME-type sniffing attacks |
-| Strict-Transport-Security | `max-age=31536000; includeSubDomains` | Forces HTTPS for one year |
+| Strict-Transport-Security | `max-age=31536000; includeSubDomains; preload` | Forces HTTPS for one year |
 | Referrer-Policy | `no-referrer` | Prevents referrer information leakage |
 | X-Powered-By | Removed | Reduces server fingerprinting |
-| X-XSS-Protection | `0` | Disabled (modern browsers don't need it) |
+| X-XSS-Protection | Not set | Disabled (modern browsers don't need it) |
+
+> **Note:** `Content-Security-Policy` ships as a full, environment-aware multi-directive policy — the `default-src 'self'` shown above is the base directive. Development additionally permits inline/eval sources required by tooling, while production is stricter and adds `upgrade-insecure-requests`. The `X-XSS-Protection` header is intentionally **not sent** (helmet `xssFilter: false`), following modern best practice.
 
 ### Customizing Security Headers
 

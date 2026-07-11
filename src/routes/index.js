@@ -7,6 +7,7 @@
  * 
  * Route Structure:
  * - /health - Health check routes (monitoring, readiness, liveness)
+ * - /good-evening - Greeting route (returns "Good evening")
  * - /api/* - Future API routes
  * 
  * Security Features:
@@ -20,12 +21,14 @@
  * - GET /api/health/ready - Readiness probe for container orchestration
  * - GET /api/health/live  - Liveness probe for container orchestration
  * - GET /api/health/info  - Application information
+ * - GET /api/good-evening - Returns a "Good evening" greeting
  * 
  * @module routes
  */
 
 import { Router } from 'express';
 import healthRoutes from './health.routes.js';
+import greetingRoutes from './greeting.routes.js';
 import { validateRequest } from '../middleware/validator.js';
 
 /**
@@ -55,7 +58,8 @@ const router = Router();
  *     "health": "/api/health",
  *     "healthReady": "/api/health/ready",
  *     "healthLive": "/api/health/live",
- *     "healthInfo": "/api/health/info"
+ *     "healthInfo": "/api/health/info",
+ *     "goodEvening": "/api/good-evening"
  *   }
  * }
  */
@@ -69,7 +73,8 @@ router.get('/', (req, res) => {
       health: '/api/health',
       healthReady: '/api/health/ready',
       healthLive: '/api/health/live',
-      healthInfo: '/api/health/info'
+      healthInfo: '/api/health/info',
+      goodEvening: '/api/good-evening'
     }
   });
 });
@@ -89,6 +94,19 @@ router.get('/', (req, res) => {
  * @see health.routes.js for individual endpoint implementations
  */
 router.use('/health', healthRoutes);
+
+/**
+ * Mount Greeting Route
+ *
+ * The greeting router is mounted at /good-evening and includes:
+ * - GET /api/good-evening - Returns a "Good evening" greeting
+ *
+ * This route uses public rate limiting (30 requests/minute) for parity with
+ * the health routes and inherits the global security middleware pipeline.
+ *
+ * @see greeting.routes.js for the endpoint implementation
+ */
+router.use('/good-evening', greetingRoutes); // -> GET /api/good-evening
 
 /**
  * Route Validation Middleware Usage Guide
