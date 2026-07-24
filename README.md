@@ -206,10 +206,10 @@ After starting the application, verify it's running:
 
 ```bash
 # Health check endpoint (HTTP)
-curl http://localhost:3000/health
+curl http://localhost:3000/api/health
 
 # Health check endpoint (HTTPS)
-curl -k https://localhost:3443/health
+curl -k https://localhost:3443/api/health
 ```
 
 Expected response:
@@ -292,14 +292,13 @@ npm audit fix
 
 | Method | Endpoint | Description | Rate Limit |
 |--------|----------|-------------|------------|
-| GET | `/health` | Application health status | Standard |
+| GET | `/api/health` | Application health status | Standard |
 
 **Response:**
 ```json
 {
   "status": "healthy",
-  "timestamp": "2024-01-01T00:00:00.000Z",
-  "uptime": 12345
+  "timestamp": "2024-01-01T00:00:00.000Z"
 }
 ```
 
@@ -525,7 +524,7 @@ DEBUG=express:* npm run dev
 
 ## License
 
-This project is licensed under the MIT License. See the LICENSE file for details.
+This project is licensed under the MIT License.
 
 ---
 
