@@ -56,7 +56,8 @@ const router = Router();
  *     "health": "/api/health",
  *     "healthReady": "/api/health/ready",
  *     "healthLive": "/api/health/live",
- *     "healthInfo": "/api/health/info"
+ *     "healthInfo": "/api/health/info",
+ *     "greeting": "/api/greeting"
  *   }
  * }
  */
