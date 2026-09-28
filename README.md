@@ -179,7 +179,7 @@ The application reads its settings directly from `process.env` and does not load
 | `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 538–540) |
 | `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 562–563) |
 | `APP_VERSION` | unset | Fallback application version reported by `GET /api` and `GET /api/health/info` when `npm_package_version` is not injected. | `src/routes/index.js` (line 77), `src/routes/health.routes.js` (line 63) |
-| `RATE_LIMIT_WHITELIST` | unset | Reserved comma-separated list of IPs to skip rate limiting (consumed by skip helper). | `src/config/rateLimit.config.js` |
+| `RATE_LIMIT_WHITELIST` | unset | Comma-separated client IPs exempted, in every environment, from `generalLimiter` and from `createCustomLimiter` limiters that keep the default skip helper; `authLimiter` and `publicLimiter` still apply. Entries are trimmed and must equal `req.ip` exactly: hostnames never match, and on a dual-stack host a directly connected IPv4 client appears in IPv4-mapped form (for example `::ffff:127.0.0.1`). Whitelisted clients bypass DoS throttling, and with trust proxy enabled (`TRUST_PROXY=true` or production) `req.ip` is taken from `X-Forwarded-For`, so list only trusted sources. | `src/config/rateLimit.config.js` (`skip` helper, line ~134) |
 
 ### Example .env File
 
