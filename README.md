@@ -425,7 +425,7 @@ The response includes `RateLimit-*` headers per [draft-8 of the IETF RateLimit h
 
 ### Error Responses
 
-The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 53–142, function `formatErrorResponse`).
+The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 53–147, function `formatErrorResponse`).
 
 **Base envelope:**
 
@@ -449,11 +449,11 @@ The application uses a centralized error envelope (Source: `src/middleware/error
 | CORS rejection | 4xx (typically 500 from Express) | message includes "CORS"; `error: "CORS_ERROR"` | `CORS_ERROR` |
 | Operational | from `err.status` | `error: err.code` | `OPERATIONAL_ERROR` (default) |
 | HTTP error (with `status`/`statusCode`) | as set | `error: HTTP_<status>` | e.g., `HTTP_404` |
-| 404 (`notFoundHandler`) | 404 | `error: "OPERATIONAL_ERROR"`; `message` starts with `"Route not found:"` (this is a specialization of the Operational row above — `notFoundHandler` constructs an operational error without a `code`, so it flows through the `OPERATIONAL_ERROR` default at `src/middleware/errorHandler.js:119`) | `OPERATIONAL_ERROR` |
+| 404 (`notFoundHandler`) | 404 | `error: "OPERATIONAL_ERROR"`; `message` starts with `"Route not found:"` (this is a specialization of the Operational row above — `notFoundHandler` constructs an operational error without a `code`, so it flows through the `OPERATIONAL_ERROR` default at `src/middleware/errorHandler.js:124`) | `OPERATIONAL_ERROR` |
 | Generic (development only) | 500 | extra `error` and `stack` fields | `Error` |
 | Generic (production) | 500 | minimal envelope (no stack) | n/a |
 
-> **Note:** In **production** mode, error envelopes are stripped of stack traces and overly specific messages to avoid information disclosure. In **development**, the envelope includes `stack` and the original `err.message` for debugging (Source: `src/middleware/errorHandler.js:132–141`).
+> **Note:** In **production** mode, error envelopes are stripped of stack traces and overly specific messages to avoid information disclosure. In **development**, the envelope includes `stack` and the original `err.message` for debugging (Source: `src/middleware/errorHandler.js:137–146`).
 
 ## Code Walkthrough
 
@@ -583,7 +583,7 @@ After `validateRequest` succeeds, `req.validatedData` contains only the validate
 
 ### Error Handling
 
-The centralized `errorHandler` (default export of `src/middleware/errorHandler.js`) is the last middleware in the stack and produces the JSON envelope documented in [API Reference → Error Responses](#error-responses). It logs every error with request metadata via `logError`, sanitizes 5xx responses in production via `resolveStatusCode` to prevent information disclosure, and removes the `X-Powered-By` header on every error response (Source: `src/middleware/errorHandler.js:222–233`, `src/middleware/errorHandler.js:190–195`). The companion `notFoundHandler` is registered just before `errorHandler` and converts unmatched routes into a 404 operational error that flows through the same pipeline (Source: `src/middleware/errorHandler.js:256–261`). In production, the envelope omits `stack` and overly specific `err.message` values to avoid leaking implementation details.
+The centralized `errorHandler` (default export of `src/middleware/errorHandler.js`) is the last middleware in the stack and produces the JSON envelope documented in [API Reference → Error Responses](#error-responses). It logs every error with request metadata via `logError`, sanitizes 5xx responses in production via `resolveStatusCode` to prevent information disclosure, and removes the `X-Powered-By` header on every error response (Source: `src/middleware/errorHandler.js:227–238`, `src/middleware/errorHandler.js:195–200`). The companion `notFoundHandler` is registered just before `errorHandler` and converts unmatched routes into a 404 operational error that flows through the same pipeline (Source: `src/middleware/errorHandler.js:261–266`). In production, the envelope omits `stack` and overly specific `err.message` values to avoid leaking implementation details.
 
 ## Security Features
 

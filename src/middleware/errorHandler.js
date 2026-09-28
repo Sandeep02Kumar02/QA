@@ -66,6 +66,11 @@ const getErrorStatus = (err) => err.status || err.statusCode;
  * 7. Non-production: `err.message` (or the base message), `error: err.name || 'Error'` and `stack`
  * 8. Production: the base envelope with its generic message
  *
+ * Rules 1, 2 and 6 read the tested property in the guard (rules 1 and 2 test truthiness and type
+ * with separate reads) and again when building the envelope. These reads are deliberately separate:
+ * merging them changes the envelope for errors whose `array`, `errors`, `status` or `statusCode`
+ * is a getter, including exposing `err.message` in production.
+ *
  * @param {Error} err - The error object
  * @param {object} req - Express request object
  * @returns {object} Formatted error response object
@@ -79,7 +84,7 @@ const formatErrorResponse = (err, req) => {
     method: req.method
   };
 
-  if (typeof err.array === 'function') {
+  if (err.array && typeof err.array === 'function') {
     return {
       ...baseResponse,
       message: 'Validation failed',
@@ -87,7 +92,7 @@ const formatErrorResponse = (err, req) => {
     };
   }
 
-  if (Array.isArray(err.errors)) {
+  if (err.errors && Array.isArray(err.errors)) {
     return {
       ...baseResponse,
       message: err.message || 'Validation failed',
@@ -120,8 +125,8 @@ const formatErrorResponse = (err, req) => {
     };
   }
 
-  const status = getErrorStatus(err);
-  if (status) {
+  if (getErrorStatus(err)) {
+    const status = getErrorStatus(err);
     return {
       ...baseResponse,
       message: isProduction ? (HTTP_STATUS_TEXT[status] || 'An error occurred') : (err.message || HTTP_STATUS_TEXT[status]),
