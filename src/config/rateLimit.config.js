@@ -104,7 +104,8 @@ const readPositiveIntEnv = (name, fallback) => {
  * IP is a loopback address in development, or when its client IP is listed
  * in RATE_LIMIT_WHITELIST (comma-separated, entries trimmed, read on every
  * call). The client IP is Express's `req.ip`, which handles IPv6 and the
- * 'trust proxy' setting.
+ * 'trust proxy' setting. It is read only when an IP check can apply
+ * (development, or a non-empty RATE_LIMIT_WHITELIST).
  *
  * @param {object} req - Express request object
  * @returns {boolean} True to skip rate limiting, false to apply it
@@ -114,8 +115,7 @@ const skip = (req) => {
     return true;
   }
 
-  const clientIp = req.ip;
-  if (isDevelopment && LOOPBACK_IPS.includes(clientIp)) {
+  if (isDevelopment && LOOPBACK_IPS.includes(req.ip)) {
     return true;
   }
 
@@ -123,7 +123,7 @@ const skip = (req) => {
   if (!whitelist) {
     return false;
   }
-  return whitelist.split(',').map((ip) => ip.trim()).includes(clientIp);
+  return whitelist.split(',').map((ip) => ip.trim()).includes(req.ip);
 };
 
 /**
