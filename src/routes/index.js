@@ -34,7 +34,7 @@ import { validateRequest } from '../middleware/validator.js';
 const router = Router();
 
 /**
- * Endpoint map returned by `GET /api` for client discovery.
+ * Endpoint map for `GET /api` discovery; each response gets its own copy.
  *
  * @constant
  * @type {{health: string, healthReady: string, healthLive: string, healthInfo: string}}
@@ -76,7 +76,7 @@ router.get('/', (req, res) => {
     message: 'Secure Express API',
     version: process.env.npm_package_version || process.env.APP_VERSION || '1.0.0',
     timestamp: new Date().toISOString(),
-    endpoints: API_ENDPOINTS
+    endpoints: { ...API_ENDPOINTS }
   });
 });
 
