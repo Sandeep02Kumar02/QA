@@ -415,10 +415,16 @@ The profiles stack: `generalLimiter` runs on the whole app before routing, and
 its skip helper's path check matches only the app-root paths `/health`,
 `/healthz`, and `/ready`, so every `/api/health/*` request counts against both
 the `generalLimiter` and the `publicLimiter` quota, and exceeding either one
-returns 429. Clients the skip helper exempts by IP (`RATE_LIMIT_WHITELIST`
-entries, and loopback addresses in development) bypass `generalLimiter` only
-(Source: `src/index.js:132`, `src/config/rateLimit.config.js:80`,
-`src/config/rateLimit.config.js:125–139`, `src/routes/health.routes.js:52`).
+returns 429. Clients the skip helper exempts by IP bypass `generalLimiter`
+only. The skip helper's IP checks are exact matches on `req.ip`: a
+`RATE_LIMIT_WHITELIST` entry, or, only when `NODE_ENV=development`,
+`127.0.0.1`, `::1`, or `localhost`. The HTTP and HTTPS listeners bind without
+a host, so on a dual-stack host an IPv4 loopback client appears as
+`::ffff:127.0.0.1` and is not exempt, even in development, unless that
+address is whitelisted (Source: `src/index.js:132`,
+`src/config/rateLimit.config.js:80`, `src/config/rateLimit.config.js:87`,
+`src/config/rateLimit.config.js:125–139`, `src/routes/health.routes.js:52`,
+`src/index.js:267`, `src/index.js:321`).
 
 When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js:72–84` for the envelope, `src/middleware/rateLimiter.js:107–112` for the `generalLimiter` fields):
 
