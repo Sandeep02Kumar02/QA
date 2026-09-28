@@ -65,10 +65,17 @@ const DEFAULT_LIMIT = isDevelopment ? 1000 : 100;
 const RETRY_AFTER_HINT = 'See Retry-After header for wait time in seconds';
 
 /**
- * Request paths the skip helper exempts from rate limiting (health checks),
- * compared against `req.path`.
+ * Paths the skip helper exempts from rate limiting, intended for health checks.
+ *
+ * Each entry must equal `req.path` exactly, and Express makes `req.path`
+ * relative to the mount point of the limiter that calls the skip helper.
+ * `generalLimiter` is mounted on the whole app, where `req.path` is the full
+ * path (for example `/api/health/ready`), so these entries do not exempt the
+ * API's `/api/health` probes from the general limit; there they match only
+ * the app-root paths `/health`, `/healthz` and `/ready`.
  *
  * @type {string[]}
+ * @see {@link ../routes/health.routes.js} - probes limited by both general and public limiters
  */
 const HEALTH_CHECK_PATHS = ['/health', '/healthz', '/ready'];
 
@@ -100,11 +107,16 @@ const readPositiveIntEnv = (name, fallback) => {
 /**
  * Skip helper that exempts a request from rate limiting.
  *
- * A request is skipped when its path is a health check path, when its client
- * IP is a loopback address in development, or when its client IP is listed
- * in RATE_LIMIT_WHITELIST (comma-separated, entries trimmed, read on every
- * call). The client IP is Express's `req.ip`, which handles IPv6 and the
- * 'trust proxy' setting. It is read only when an IP check can apply
+ * The checks run in this order, and the first one that matches returns true:
+ * 1. `req.path` exactly equals an entry of HEALTH_CHECK_PATHS.
+ * 2. In development, the client IP equals an entry of LOOPBACK_IPS.
+ * 3. The client IP is listed in RATE_LIMIT_WHITELIST (comma-separated,
+ *    entries trimmed, exact match).
+ *
+ * RATE_LIMIT_WHITELIST is read on each call that reaches the third check, so
+ * a request exempted by an earlier check never reads it; unset or empty, it
+ * exempts nobody. The client IP is Express's `req.ip`, which handles IPv6 and
+ * the 'trust proxy' setting. It is read only when an IP check can apply
  * (development, or a non-empty RATE_LIMIT_WHITELIST).
  *
  * @param {object} req - Express request object
@@ -149,7 +161,8 @@ const skip = (req) => {
  * @property {string} standardHeaders - RateLimit header standard ('draft-8')
  * @property {boolean} legacyHeaders - Disable legacy X-RateLimit-* headers
  * @property {object} message - Default-handler response for rate-limited requests
- * @property {Function} skip - Exempts health checks, development loopback clients, and whitelisted IPs
+ * @property {Function} skip - Exempts HEALTH_CHECK_PATHS matches, LOOPBACK_IPS clients in development, and
+ *   RATE_LIMIT_WHITELIST IPs (see the skip helper)
  */
 export const rateLimitConfig = {
   windowMs: readPositiveIntEnv('RATE_LIMIT_WINDOW_MS', DEFAULT_WINDOW_MS),

@@ -4,7 +4,12 @@
  * Provides preconfigured limiters for different endpoint types, plus a factory
  * for custom limiters, that protect API endpoints from DoS and brute force
  * attacks using express-rate-limit. Every limiter answers an exceeded limit
- * with the same HTTP 429 JSON envelope, built by `createRateLimitHandler`.
+ * with an HTTP 429 JSON envelope built by `createRateLimitHandler`: a shared
+ * base of `success`, `message`, `error`, `type`, `retryAfter`, and
+ * `resetTime`, plus profile-specific fields placed between `retryAfter` and
+ * `resetTime`. `generalLimiter` and `createCustomLimiter` limiters add `limit`
+ * and `remaining`, `authLimiter` adds `suggestion`, and `publicLimiter` adds
+ * neither.
  *
  * Security Features:
  * - IP-based request throttling
@@ -33,6 +38,13 @@ import {
  * optional fields are `limit` and `remaining` from `req.rateLimit` when
  * `includeQuota` is true, and `suggestion` when one is given.
  *
+ * The limiter's store must report a `resetTime` from `increment`, as the
+ * default MemoryStore does. For a store that reports none, `retryAfter` falls
+ * back to 1, but converting `resetTime` throws a RangeError before the
+ * envelope is sent. express-rate-limit forwards that error to `next(error)`,
+ * so the error-handling middleware answers instead of this handler (HTTP 500
+ * from `errorHandler` in this application).
+ *
  * @param {object} envelope - Profile-specific envelope fields
  * @param {string} envelope.message - Human-readable explanation
  * @param {string} envelope.error - Machine-readable error code
@@ -58,7 +70,9 @@ const createRateLimitHandler = ({ message, error, type, includeQuota = false, su
     message,
     error,
     type,
-    // A ternary rather than Math.max so a NaN (no resetTime from the store) also becomes 1.
+    // A ternary rather than Math.max so a NaN retryAfter also becomes 1. A
+    // store without resetTime still fails: the resetTime conversion below
+    // throws a RangeError.
     retryAfter: retryAfter > 0 ? retryAfter : 1,
     ...(includeQuota ? { limit: info.limit, remaining: info.remaining } : {}),
     ...(suggestion ? { suggestion } : {}),
@@ -160,7 +174,11 @@ export const publicLimiter = rateLimit({
  * Any other express-rate-limit option (for example `keyGenerator` or `store`)
  * is passed through and overrides the defaults set here, including `handler`.
  * No keyGenerator is set by default, so express-rate-limit's IPv6-aware one
- * applies.
+ * applies. Unless `handler` is also overridden, a passed `store` must report a
+ * `resetTime` from `increment`, as the default MemoryStore does; for a store
+ * that reports none, the 429 handler throws a RangeError while building the
+ * envelope and the request is answered by the error-handling middleware
+ * instead (see `createRateLimitHandler`).
  *
  * @example
  * // Create a limiter with custom settings
@@ -203,7 +221,6 @@ export const createCustomLimiter = (options = {}) => {
   });
 };
 
-// Default export for convenience
 export default {
   generalLimiter,
   authLimiter,

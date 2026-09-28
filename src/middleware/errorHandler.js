@@ -1,14 +1,28 @@
 /**
  * Centralized Error Handling Middleware
  *
- * Provides security-conscious error responses that prevent sensitive information
- * leakage in production while providing detailed debugging information in development.
+ * Logs every error server-side in full and answers with a JSON error envelope.
+ * Outside production, an error of no recognized category is answered with its
+ * own message, name and stack; production responses never include a stack trace
+ * but are only partly sanitized (see "Production exposure" below).
  *
  * Security Features:
- * - Generic error messages in production to prevent information disclosure
+ * - No stack traces in production responses
+ * - In production, errors outside the validation, rate-limit, CORS and operational
+ *   categories get the status reason phrase or a generic message instead of their own
+ * - Status normalization: codes outside 100–599 become 500, and in production every
+ *   5xx becomes 500
  * - Full error details logged server-side for debugging
  * - Handles validation, rate limiting, CORS, and operational errors
- * - Consistent JSON error response format
+ * - Consistent JSON error response format, except for a status that coerces to NaN
+ *   (see `resolveStatusCode`)
+ *
+ * Production exposure: normalization changes only the HTTP status, never the body.
+ * In every environment, production included, the body carries unchanged the
+ * error's own `message` for operational errors (`createError`, `notFoundHandler`),
+ * rate-limit errors and errors with an `errors` array, that `errors` array itself,
+ * and the error's own `code` for operational errors and errors with a status.
+ * Never put secrets or internal details in those properties.
  *
  * @module middleware/errorHandler
  * @see https://expressjs.com/en/guide/error-handling.html
@@ -24,7 +38,10 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 /**
  * Reason phrases for the HTTP status codes that error envelopes name.
- * Codes without an entry fall back to a generic message.
+ * In production a code without an entry falls back to 'An error occurred'.
+ * Outside production a phrase is used only when `err.message` is empty, and a
+ * code without an entry then leaves `message` undefined, so the key is omitted
+ * from the JSON body.
  *
  * @type {Object<number, string>}
  */
@@ -45,26 +62,40 @@ const HTTP_STATUS_TEXT = {
 /**
  * Reads the HTTP status an error carries, preferring `status` over `statusCode`.
  *
+ * Neither property is validated: `err.status` is returned when truthy, otherwise
+ * `err.statusCode` as it is (`undefined`, `null`, `0`, a string or any other
+ * value), so callers cannot assume a number.
+ *
  * @param {Error} err - The error object
- * @returns {number|undefined} The status code, or a falsy value when neither property is set
+ * @returns {*} The truthy `status`, otherwise the raw `statusCode`
  */
 const getErrorStatus = (err) => err.status || err.statusCode;
 
 /**
  * Formats the error response based on error type and environment.
  *
- * Every envelope starts with `success`, `message`, `timestamp`, `path` and
- * `method`. The first matching rule decides the rest:
+ * Every envelope's keys start with `success`, `message`, `timestamp`, `path` and
+ * `method`, in that order. The first matching rule decides the rest:
  * 1. express-validator result (`err.array()`): `message: 'Validation failed'` and `errors`
  * 2. `err.errors` array: `message` (default 'Validation failed') and `errors`
  * 3. Rate limit (`status` or `statusCode` 429, or `type: 'rate_limit'`): `message` (default 'Too many requests'),
  *    `error: 'RATE_LIMIT_EXCEEDED'` and `retryAfter`
  * 4. Message mentioning CORS (any case): `message: 'Cross-Origin Request Blocked'` and `error: 'CORS_ERROR'`
- * 5. Operational error (`isOperational`): `err.message` and `error: err.code || 'OPERATIONAL_ERROR'`
+ * 5. Operational error (`isOperational`): `err.message` with no default, and `error: err.code || 'OPERATIONAL_ERROR'`
  * 6. Error with a status: in production the `HTTP_STATUS_TEXT` phrase (or 'An error occurred'), otherwise
- *    `err.message` (or the phrase); `error: err.code || 'HTTP_<status>'`
+ *    `err.message` or, when that is empty, the phrase, which is undefined for a status without an entry;
+ *    `error: err.code || 'HTTP_<status>'`
  * 7. Non-production: `err.message` (or the base message), `error: err.name || 'Error'` and `stack`
  * 8. Production: the base envelope with its generic message
+ *
+ * Rules 1–5 build the same envelope in every environment, production included; only rules 6–8
+ * depend on it.
+ *
+ * JSON serialization drops keys whose value is `undefined`, so a listed key can be absent from the
+ * body: `message` under rule 5 when `err.message` is undefined (e.g. a plain object passed to `next`)
+ * and under rule 6 outside production when `err.message` is empty and the status has no phrase
+ * (e.g. 418); `errors` under rule 1 when `err.array()` returns undefined; `retryAfter` under rule 3
+ * when `err.retryAfter` is unset; and `stack` under rule 7 when the error has none.
  *
  * Rules 1, 2 and 6 read the tested property in the guard (rules 1 and 2 test truthiness and type
  * with separate reads) and again when building the envelope. These reads are deliberately separate:
@@ -187,10 +218,25 @@ const logError = (err, req) => {
  *
  * Starts from the error's own status (500 when it has none), replaces codes
  * outside 100–599 with 500, and in production reports every 5xx as 500 so the
- * exact server failure is not disclosed.
+ * status line does not reveal which server failure occurred.
+ *
+ * This normalizes the status only. The body comes from `formatErrorResponse`,
+ * which in production too sends the error's own `message` for operational,
+ * rate-limit and `errors`-array errors, and the `code` of operational errors and
+ * errors with a status, whatever status is picked here.
+ *
+ * The error's status is not type-checked. The range checks compare it after
+ * numeric coercion, so a truthy non-number they do not reject is returned
+ * unchanged: a numeric string such as '404', which Express 4 accepts with a
+ * deprecation warning, or a value that coerces to NaN such as 'abc' or `{}`,
+ * which fails every comparison. Node rejects a NaN-coercing status when the
+ * response is written, so Express's default handler answers with its own 500
+ * page instead of the JSON envelope. In production a string coercing to
+ * 500–599 still becomes the number 500.
  *
  * @param {Error} err - The error object
- * @returns {number} The response status code
+ * @returns {*} The response status code: a number in 100–599 when the error's
+ *   status is a number or absent, otherwise possibly the unvalidated non-number
  */
 const resolveStatusCode = (err) => {
   const statusCode = getErrorStatus(err) || 500;
@@ -206,8 +252,13 @@ const resolveStatusCode = (err) => {
  * Must be registered LAST in the middleware stack to catch all errors.
  *
  * Features:
- * - Security-conscious responses (no stack traces or internal details in production)
- * - Consistent JSON error format
+ * - No stack traces in production responses. Production replaces the message only
+ *   of errors outside the validation, rate-limit, CORS and operational categories;
+ *   operational, rate-limit and `errors`-array messages, and the `code` of
+ *   operational errors and errors with a status, are sent unchanged
+ * - HTTP status normalization via `resolveStatusCode`, which never alters the body
+ * - Consistent JSON error format, except for a status that coerces to NaN (see
+ *   `resolveStatusCode`)
  * - Comprehensive error logging
  * - Support for various error types (validation, rate limit, CORS, operational)
  *
@@ -292,6 +343,9 @@ export const asyncHandler = (fn) => (req, res, next) => {
  * The error handler reports an operational error's own message and `code`
  * (or `OPERATIONAL_ERROR`) in every environment, unless an earlier
  * `formatErrorResponse` rule (validation, rate limit, CORS) matches first.
+ * Production is no exception: only the HTTP status is normalized there (every
+ * 5xx becomes 500), while `message` and `code` reach the client unchanged, so
+ * neither may carry secrets or internal details.
  *
  * @example
  * throw createError(400, 'Invalid input data');

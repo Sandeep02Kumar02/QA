@@ -6,7 +6,7 @@
  * tools. Mounted at `/api/health` by `./index.js`.
  *
  * Security Features:
- * - Public limiter (more permissive, for monitoring systems)
+ * - Public limiter on every route, applied in addition to the app-wide general limiter
  * - No sensitive information exposure
  * - Lightweight responses for fast probe resolution
  *
@@ -31,9 +31,23 @@ import { publicLimiter } from '../middleware/rateLimiter.js';
 const router = Router();
 
 /**
- * Applies the public limiter to every health route: 30 requests/minute
- * (300 when `NODE_ENV=development`), more permissive than the general API
- * limit so frequent monitoring does not trip it.
+ * Applies the public limiter to every health route: 30 requests per 1-minute
+ * window (300 when `NODE_ENV=development`).
+ *
+ * The public limit is added to the general limit, not substituted for it.
+ * `src/index.js` mounts `generalLimiter` on the whole app before routing, and
+ * its skip helper's health-path check compares the full `req.path`
+ * (`/api/health/...`), so every probe also counts against the general quota:
+ * 100 requests per 15-minute window, or 1000 per 1-minute window when
+ * `NODE_ENV=development` (`RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX` override
+ * the general window and limit; the public quota has no override). A probe
+ * that exceeds either quota receives HTTP 429.
+ *
+ * Clients whose `req.ip` is listed in `RATE_LIMIT_WHITELIST`, or in development
+ * is a `LOOPBACK_IPS` entry, are exempt from the general limit only; the public
+ * limit has no skip helper and applies to every client.
+ *
+ * @see {@link ../config/rateLimit.config.js} - rateLimitConfig, publicLimiterConfig and the skip helper
  */
 router.use(publicLimiter);
 
@@ -78,9 +92,10 @@ router.get('/', (req, res) => {
  * `ready` when every entry of `checks` is `'ok'`, otherwise 503 with status
  * `not_ready` and the same payload shape.
  *
- * Only the `server` check exists today, so the probe always reports ready.
- * Add dependency checks (database, cache, external services) as further
- * entries of `checks`.
+ * With `checks = { server: 'ok' }`, every check passes, so the handler
+ * responds 200. Adding dependency checks (database, cache, external services)
+ * as further `checks` entries that hold a value other than `'ok'` on failure
+ * is what makes the 503 branch reachable.
  *
  * @route GET /api/health/ready
  * @returns {object} 200 - Ready; 503 - Not ready

@@ -26,15 +26,15 @@ Created by Blitzy
 
 ## Overview
 
-`secure-express-api` is a production-ready Node.js/Express.js API (v1.0.0, MIT-licensed) that demonstrates enterprise-grade security middleware composition. The project is organized as a single-process Node application whose security stack is layered in a deliberate order — IP-based rate limiting, CORS origin allowlisting, Helmet security headers, body parsing limits, route handlers, a 404 handler, and a centralized error handler — so each request passes through nine ordered middleware steps before it reaches a route handler (Source: `src/index.js:106–209`, `package.json`).
+`secure-express-api` is a production-ready Node.js/Express.js API (v1.0.0, MIT-licensed) that demonstrates enterprise-grade security middleware composition. The project is organized as a single-process Node application whose security stack is layered in a deliberate order — IP-based rate limiting, CORS origin allowlisting, Helmet security headers, body parsing limits, route handlers, a 404 handler, and a centralized error handler — so each request passes through nine ordered middleware steps before it reaches a route handler (Source: `src/index.js:106–210`, `package.json`).
 
-Under the hood the application binds two Node listeners — an `http.Server` on `PORT` and, when SSL credentials are present, an `https.Server` on `HTTPS_PORT` — and registers signal handlers (`SIGTERM`, `SIGINT`, `uncaughtException`, `unhandledRejection`) for graceful shutdown (Source: `src/index.js:263–473`). The security toolkit is composed from the following well-known libraries: [`helmet`](https://helmetjs.github.io/) for HTTP security headers, [`cors`](https://www.npmjs.com/package/cors) for cross-origin policy, [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) for IP-based throttling, [`express-validator`](https://express-validator.github.io/docs/) for input validation, and Node's native `https` module for TLS 1.2+ encryption (Source: `package.json` dependencies).
+Under the hood the application binds two Node listeners — an `http.Server` on `PORT` and, when SSL credentials are present, an `https.Server` on `HTTPS_PORT` — and registers signal handlers (`SIGTERM`, `SIGINT`, `uncaughtException`, `unhandledRejection`) for graceful shutdown (Source: `src/index.js:264–504`). The security toolkit is composed from the following well-known libraries: [`helmet`](https://helmetjs.github.io/) for HTTP security headers, [`cors`](https://www.npmjs.com/package/cors) for cross-origin policy, [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) for IP-based throttling, [`express-validator`](https://express-validator.github.io/docs/) for input validation, and Node's native `https` module for TLS 1.2+ encryption (Source: `package.json` dependencies).
 
 This README is the single authoritative reference for the project. It consolidates setup instructions, the full API surface, a deployment runbook, and an inline code walkthrough into one document so developers and operators can onboard, integrate, and operate the service without external context. The repository ships with a 140-test Jest + Supertest security regression suite under `tests/security/` that should be run after any change to confirm the security posture is preserved.
 
 ## Architecture
 
-The application is structured as four cooperating layers: a bootstrap (`src/index.js`) that wires everything together, a set of pure-data **configuration modules** under `src/config/` that own all environment-driven defaults, **middleware modules** under `src/middleware/` that implement security-conscious request handling, and **routers** under `src/routes/` that expose the public HTTP surface. A request flows top-down through this stack: the client hits the listener, the request is throttled, validated against the CORS policy, decorated with security headers, parsed, dispatched to the matching router, and either returned to the client as a success response or forwarded to the centralized error handler if any middleware throws. When SSL credentials are present the application emits both an HTTP and an HTTPS listener; otherwise it falls back to HTTP-only mode for development convenience (Source: `src/index.js:393–398`).
+The application is structured as four cooperating layers: a bootstrap (`src/index.js`) that wires everything together, a set of pure-data **configuration modules** under `src/config/` that own all environment-driven defaults, **middleware modules** under `src/middleware/` that implement security-conscious request handling, and **routers** under `src/routes/` that expose the public HTTP surface. A request flows top-down through this stack: the client hits the listener, the request is throttled, validated against the CORS policy, decorated with security headers, parsed, dispatched to the matching router, and either returned to the client as a success response or forwarded to the centralized error handler if any middleware throws. When SSL credentials are present the application emits both an HTTP and an HTTPS listener; otherwise it falls back to HTTP-only mode for development convenience (Source: `src/index.js:405–410`).
 
 ```mermaid
 graph TB
@@ -171,12 +171,12 @@ Environment variables are loaded from `.env` (copy from `.env.example`). The can
 | `SSL_KEY_PATH` | env-dependent (`./certificates/dev-key.pem` in dev / `/etc/ssl/private/server.key` in prod) | Path to TLS private key file (PEM). Must have `chmod 600` permissions. | `src/config/ssl.config.js` |
 | `SSL_CERT_PATH` | env-dependent (`./certificates/dev-cert.pem` in dev / `/etc/ssl/certs/server.crt` in prod) | Path to TLS certificate file (PEM) | `src/config/ssl.config.js` |
 | `CORS_ALLOWED_ORIGINS` | empty (production) / development defaults | Comma-separated list of allowed cross-origin URLs. In dev, common localhost ports are also allowed. | `src/config/cors.config.js` (`parseAllowedOrigins`, line ~71) |
-| `RATE_LIMIT_WINDOW_MS` | `60000` (dev) / `900000` (prod) | Rate-limit window in milliseconds | `src/config/rateLimit.config.js` (`readPositiveIntEnv`, line ~155) |
-| `RATE_LIMIT_MAX` | `1000` (dev) / `100` (prod) | Maximum requests per window per IP | `src/config/rateLimit.config.js` (`readPositiveIntEnv`, line ~156) |
+| `RATE_LIMIT_WINDOW_MS` | `60000` (dev) / `900000` (prod) | Rate-limit window in milliseconds | `src/config/rateLimit.config.js` (`readPositiveIntEnv`, line ~168) |
+| `RATE_LIMIT_MAX` | `1000` (dev) / `100` (prod) | Maximum requests per window per IP | `src/config/rateLimit.config.js` (`readPositiveIntEnv`, line ~169) |
 | `TRUST_PROXY` | `false` | When `true` (or in production), Express trusts `X-Forwarded-*` headers for client IP. **Only enable when behind a trusted reverse proxy** to prevent IP spoofing. | `src/index.js` (~line 116) |
-| `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 490–492) |
-| `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 507–508) |
-| `APP_VERSION` | unset | Fallback application version reported by `GET /api` and `GET /api/health/info` when `npm_package_version` is not injected. | `src/routes/index.js` (line 77), `src/routes/health.routes.js` (line 49) |
+| `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 530–532) |
+| `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 554–555) |
+| `APP_VERSION` | unset | Fallback application version reported by `GET /api` and `GET /api/health/info` when `npm_package_version` is not injected. | `src/routes/index.js` (line 77), `src/routes/health.routes.js` (line 63) |
 | `RATE_LIMIT_WHITELIST` | unset | Reserved comma-separated list of IPs to skip rate limiting (consumed by skip helper). | `src/config/rateLimit.config.js` |
 
 ### Example .env File
@@ -257,10 +257,10 @@ For the full API surface see the [API Reference](#api-reference) section. For pr
 
 ### Conventions
 
-- All endpoints are mounted under `/api` because `src/index.js` mounts the router with `app.use('/api', routes)` (Source: `src/index.js:189`).
+- All endpoints are mounted under `/api` because `src/index.js` mounts the router with `app.use('/api', routes)` (Source: `src/index.js:190`).
 - All responses are JSON with a leading `success` boolean (when applicable) or a `status` string (for health probes).
 - All timestamps use ISO 8601 (`new Date().toISOString()`).
-- Rate limits are applied via `generalLimiter` (default for `/api`) or `publicLimiter` (for `/api/health/*`).
+- Rate limits stack rather than substitute: `generalLimiter` applies app-wide, before routing, and `/api/health/*` routes additionally apply `publicLimiter`, so each health probe counts against both (Source: `src/index.js:132`, `src/routes/health.routes.js:52`).
 - All errors follow the centralized envelope from `src/middleware/errorHandler.js`.
 
 ### Endpoints
@@ -296,8 +296,9 @@ curl http://localhost:3000/api
 #### `GET /api/health`
 
 - **Description:** Basic health check ("is the application running?")
-- **Rate limit:** `publicLimiter` (30 req / min, more permissive for monitoring)
-- **Source:** `src/routes/health.routes.js` (line 66)
+- **Rate limit:** `publicLimiter` (30 req / min in production) in addition to
+  `generalLimiter` (100 req / 15 min in production); either can return 429
+- **Source:** `src/routes/health.routes.js` (line 80)
 - **Request:**
 
 ```bash
@@ -316,8 +317,8 @@ curl http://localhost:3000/api/health
 #### `GET /api/health/ready`
 
 - **Description:** Readiness probe — indicates whether the application is ready to handle traffic. Returns 503 when any check fails. Designed for Kubernetes `readinessProbe` and load-balancer health checks.
-- **Rate limit:** `publicLimiter`
-- **Source:** `src/routes/health.routes.js` (line 97)
+- **Rate limit:** `publicLimiter` in addition to `generalLimiter`
+- **Source:** `src/routes/health.routes.js` (line 112)
 - **Request:**
 
 ```bash
@@ -349,13 +350,13 @@ curl http://localhost:3000/api/health/ready
 }
 ```
 
-> The 503 branch fires only when at least one entry in the `checks` map is not `'ok'` (Source: `src/routes/health.routes.js:99`). With the current implementation only `server: 'ok'` is populated, so the 503 branch is unreachable until additional checks (e.g., `database`, `cache`, or an external service) are wired in at `src/routes/health.routes.js:98`. The example above illustrates the response **schema** that will be emitted once those checks are added.
+> The 503 branch fires only when at least one entry in the `checks` map is not `'ok'` (Source: `src/routes/health.routes.js:114`). With the current implementation only `server: 'ok'` is populated, so the 503 branch is unreachable until additional checks (e.g., `database`, `cache`, or an external service) are wired in at `src/routes/health.routes.js:113`. The example above illustrates the response **schema** that will be emitted once those checks are added.
 
 #### `GET /api/health/live`
 
 - **Description:** Liveness probe — indicates whether the process is alive (not deadlocked). Always returns 200 if the event loop is responsive. Designed for Kubernetes `livenessProbe`.
-- **Rate limit:** `publicLimiter`
-- **Source:** `src/routes/health.routes.js` (line 125)
+- **Rate limit:** `publicLimiter` in addition to `generalLimiter`
+- **Source:** `src/routes/health.routes.js` (line 140)
 - **Request:**
 
 ```bash
@@ -375,8 +376,8 @@ curl http://localhost:3000/api/health/live
 #### `GET /api/health/info`
 
 - **Description:** Returns non-sensitive deployment metadata (version, environment, uptime, Node version)
-- **Rate limit:** `publicLimiter`
-- **Source:** `src/routes/health.routes.js` (line 153)
+- **Rate limit:** `publicLimiter` in addition to `generalLimiter`
+- **Source:** `src/routes/health.routes.js` (line 168)
 - **Request:**
 
 ```bash
@@ -398,7 +399,7 @@ curl http://localhost:3000/api/health/info
 
 ### Rate Limit Profiles
 
-The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 86–150 for the profiles; lines 185–204 for `createCustomLimiter`):
+The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 100–164 for the profiles; lines 203–222 for `createCustomLimiter`):
 
 | Profile | Window | Limit | Applied To | 429 Error Code |
 |---|---|---|---|---|
@@ -406,7 +407,16 @@ The application exposes three rate-limit profiles plus a custom factory (Source:
 | `authLimiter` | 15 min | 5 (prod) / 50 (dev) | Authentication endpoints (e.g., `/auth/login`) — not currently used by any built-in route, exposed for future routes | `AUTH_RATE_LIMIT_EXCEEDED` |
 | `publicLimiter` | 1 min | 30 (prod) / 300 (dev) | All `/api/health/*` routes | `PUBLIC_RATE_LIMIT_EXCEEDED` |
 
-When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js` lines 56–66 for the envelope; lines 88–93 for the `generalLimiter` fields):
+The profiles stack: `generalLimiter` runs on the whole app before routing, and
+its skip helper's path check matches only the app-root paths `/health`,
+`/healthz`, and `/ready`, so every `/api/health/*` request counts against both
+the `generalLimiter` and the `publicLimiter` quota, and exceeding either one
+returns 429. Clients the skip helper exempts by IP (`RATE_LIMIT_WHITELIST`
+entries, and loopback addresses in development) bypass `generalLimiter` only
+(Source: `src/index.js:132`, `src/config/rateLimit.config.js:80`,
+`src/config/rateLimit.config.js:125–139`, `src/routes/health.routes.js:52`).
+
+When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js` lines 68–80 for the envelope; lines 102–107 for the `generalLimiter` fields):
 
 ```json
 {
@@ -425,7 +435,7 @@ The response includes `RateLimit-*` headers per [draft-8 of the IETF RateLimit h
 
 ### Error Responses
 
-The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 53–147, function `formatErrorResponse`).
+The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 74–178, function `formatErrorResponse`).
 
 **Base envelope:**
 
@@ -449,11 +459,11 @@ The application uses a centralized error envelope (Source: `src/middleware/error
 | CORS rejection | 4xx (typically 500 from Express) | message includes "CORS"; `error: "CORS_ERROR"` | `CORS_ERROR` |
 | Operational | from `err.status` | `error: err.code` | `OPERATIONAL_ERROR` (default) |
 | HTTP error (with `status`/`statusCode`) | as set | `error: HTTP_<status>` | e.g., `HTTP_404` |
-| 404 (`notFoundHandler`) | 404 | `error: "OPERATIONAL_ERROR"`; `message` starts with `"Route not found:"` (this is a specialization of the Operational row above — `notFoundHandler` constructs an operational error without a `code`, so it flows through the `OPERATIONAL_ERROR` default at `src/middleware/errorHandler.js:124`) | `OPERATIONAL_ERROR` |
+| 404 (`notFoundHandler`) | 404 | `error: "OPERATIONAL_ERROR"`; `message` starts with `"Route not found:"` (this is a specialization of the Operational row above — `notFoundHandler` constructs an operational error without a `code`, so it flows through the `OPERATIONAL_ERROR` default at `src/middleware/errorHandler.js:155`) | `OPERATIONAL_ERROR` |
 | Generic (development only) | 500 | extra `error` and `stack` fields | `Error` |
 | Generic (production) | 500 | minimal envelope (no stack) | n/a |
 
-> **Note:** In **production** mode, error envelopes are stripped of stack traces and overly specific messages to avoid information disclosure. In **development**, the envelope includes `stack` and the original `err.message` for debugging (Source: `src/middleware/errorHandler.js:137–146`).
+> **Note:** In **production** mode, error envelopes are stripped of stack traces and overly specific messages to avoid information disclosure. In **development**, the envelope includes `stack` and the original `err.message` for debugging (Source: `src/middleware/errorHandler.js:168–177`).
 
 ## Code Walkthrough
 
@@ -469,8 +479,8 @@ The bootstrap performs the following steps in order:
 4. Import `routes` from `./routes/index.js`.
 5. Create the Express `app` instance (Source: `src/index.js` line 51).
 6. Read environment: `isProduction`, `PORT`, `HTTPS_PORT` (Source: `src/index.js` lines 78–103).
-7. Apply the nine-step middleware stack (Source: `src/index.js` lines 106–209).
-8. Call `startServer()` if `shouldStart` is true (Source: `src/index.js` lines 510–512).
+7. Apply the nine-step middleware stack (Source: `src/index.js` lines 106–210).
+8. Call `startServer()` if `shouldStart` is true (Source: `src/index.js` lines 557–559).
 
 ```mermaid
 flowchart TD
@@ -489,7 +499,7 @@ flowchart TD
     CloseHttp --> Exit[process.exit 0]
 ```
 
-The auto-start gate distinguishes direct execution (`node src/index.js`) from imports (tests, embedders) so the same module is safe to require without unwanted side-effects (Source: `src/index.js:490–512`):
+The auto-start gate uses a filename heuristic to tell direct execution (`node src/index.js`) from an import (tests, embedders). It does not check that the entry script is this file: an importing entry script whose own path ends in `index.js` outside `node_modules`, or any process started with `START_SERVER=true`, auto-starts the server on import unless `NO_AUTO_START=true` or `NODE_ENV=test` is set before this module is evaluated (Source: `src/index.js:530–559`):
 
 ```javascript
 const isMainModule = (process.argv[1]?.endsWith('index.js') && !process.argv[1].includes('node_modules')) || process.env.START_SERVER === 'true';
@@ -499,19 +509,19 @@ if (shouldStart) { startServer(); }
 
 ### Middleware Pipeline
 
-The nine-step pipeline in `src/index.js` is applied in the order below; each step is a separate `app.use(...)` call so the order is fixed and auditable (Source: `src/index.js:106–209`):
+The nine-step pipeline in `src/index.js` is applied in the order below; each step is a separate `app.use(...)` call so the order is fixed and auditable (Source: `src/index.js:106–210`):
 
 | Step | Middleware | Source line | Purpose |
 |---|---|---|---|
 | 1 | `app.set('trust proxy', 1)` (conditional) | ~117 | Accurate client IP behind reverse proxies |
-| 2 | `generalLimiter` | ~131 | IP-based throttling (DoS/brute-force protection) |
-| 3 | `cors(corsOptions)` | ~145 | Origin allowlist enforcement |
-| 4 | `helmet(helmetConfig)` | ~161 | CSP, HSTS, X-Frame-Options, etc. |
-| 5 | `express.json({ limit: '100kb', strict: true })` | ~169 | JSON body parsing with size limit |
-| 6 | `express.urlencoded({ extended: false, limit: '100kb' })` | ~177 | URL-encoded form parsing |
-| 7 | `app.use('/api', routes)` | ~189 | Mount API router |
-| 8 | `notFoundHandler` | ~196 | 404 envelope |
-| 9 | `errorHandler` | ~209 | Centralized error responses |
+| 2 | `generalLimiter` | ~132 | IP-based throttling (DoS/brute-force protection) |
+| 3 | `cors(corsOptions)` | ~146 | Origin allowlist enforcement |
+| 4 | `helmet(helmetConfig)` | ~162 | CSP, HSTS, X-Frame-Options, etc. |
+| 5 | `express.json({ limit: '100kb', strict: true })` | ~170 | JSON body parsing with size limit |
+| 6 | `express.urlencoded({ extended: false, limit: '100kb' })` | ~178 | URL-encoded form parsing |
+| 7 | `app.use('/api', routes)` | ~190 | Mount API router |
+| 8 | `notFoundHandler` | ~197 | 404 envelope |
+| 9 | `errorHandler` | ~210 | Centralized error responses |
 
 ```mermaid
 sequenceDiagram
@@ -562,16 +572,16 @@ The `helmetConfig` object configures Helmet to apply Content-Security-Policy (CS
 
 `src/middleware/rateLimiter.js` exports three preconfigured limiters and one factory:
 
-- **`generalLimiter`** — applied globally to `/api` (Source: `src/middleware/rateLimiter.js:86`).
-- **`authLimiter`** — strict 5-per-15-min limiter for authentication endpoints; not yet wired to any route, available for future use (Source: `src/middleware/rateLimiter.js:116`).
-- **`publicLimiter`** — applied to all `/api/health/*` routes (Source: `src/middleware/rateLimiter.js:143`, mounted in `src/routes/health.routes.js:38`).
-- **`createCustomLimiter(options)`** — factory that returns a new limiter with a caller-supplied `windowMs`, `limit`, `message`, `type`, and optional `skip` function (Source: `src/middleware/rateLimiter.js:185`).
+- **`generalLimiter`** — applied globally to `/api` (Source: `src/middleware/rateLimiter.js:100`).
+- **`authLimiter`** — strict 5-per-15-min limiter for authentication endpoints; not yet wired to any route, available for future use (Source: `src/middleware/rateLimiter.js:130`).
+- **`publicLimiter`** — applied to all `/api/health/*` routes (Source: `src/middleware/rateLimiter.js:157`, mounted in `src/routes/health.routes.js:52`).
+- **`createCustomLimiter(options)`** — factory that returns a new limiter with a caller-supplied `windowMs`, `limit`, `message`, `type`, and optional `skip` function (Source: `src/middleware/rateLimiter.js:203`).
 
 For limit values and 429 response shapes see the [Rate Limit Profiles](#rate-limit-profiles) table above.
 
 ### Input Validation Pipeline
 
-`src/middleware/validator.js` exports `validateRequest` (the gate that converts pending `express-validator` errors into a 400 response) plus per-type chain factories (`validateString`, `validateEmail`, `validateInteger`, `validateBoolean`, `validateId`) and sanitizers (`sanitizeString`, `sanitizeHtml`, `sanitizeArray`). A typical usage pattern is (Source: `src/routes/index.js:109–115`):
+`src/middleware/validator.js` exports `validateRequest` (the gate that converts pending `express-validator` errors into a 400 response) plus per-type chain factories (`validateString`, `validateEmail`, `validateInteger`, `validateBoolean`, `validateId`) and sanitizers (`sanitizeString`, `sanitizeHtml`, `sanitizeArray`). A typical usage pattern is (Source: `src/routes/index.js:113–115`):
 
 ```javascript
 router.post('/users',
@@ -583,7 +593,7 @@ After `validateRequest` succeeds, `req.validatedData` contains only the validate
 
 ### Error Handling
 
-The centralized `errorHandler` (default export of `src/middleware/errorHandler.js`) is the last middleware in the stack and produces the JSON envelope documented in [API Reference → Error Responses](#error-responses). It logs every error with request metadata via `logError`, sanitizes 5xx responses in production via `resolveStatusCode` to prevent information disclosure, and removes the `X-Powered-By` header on every error response (Source: `src/middleware/errorHandler.js:227–238`, `src/middleware/errorHandler.js:195–200`). The companion `notFoundHandler` is registered just before `errorHandler` and converts unmatched routes into a 404 operational error that flows through the same pipeline (Source: `src/middleware/errorHandler.js:261–266`). In production, the envelope omits `stack` and overly specific `err.message` values to avoid leaking implementation details.
+The centralized `errorHandler` (default export of `src/middleware/errorHandler.js`) is the last middleware in the stack and produces the JSON envelope documented in [API Reference → Error Responses](#error-responses). It logs every error with request metadata via `logError`, normalizes the response status code via `resolveStatusCode` (codes outside 100–599 become 500, and in production every 5xx becomes 500), and removes the `X-Powered-By` header on every error response (Source: `src/middleware/errorHandler.js:278–289`, `src/middleware/errorHandler.js:241–246`). `resolveStatusCode` changes only the status code, never the body: operational error messages (from `createError` and `notFoundHandler`) remain caller-controlled and are sent as-is in every environment, production included, as are the messages of rate-limit and `errors`-array errors and the `code` of operational errors and errors with a status, so these values must never carry secrets or internal details (Source: `src/middleware/errorHandler.js:126–141`, `src/middleware/errorHandler.js:151–166`). The companion `notFoundHandler` is registered just before `errorHandler` and converts unmatched routes into a 404 operational error that flows through the same pipeline (Source: `src/middleware/errorHandler.js:312–317`). In production, the envelope never includes `stack`, and errors outside the validation, rate-limit, CORS, and operational categories get the status reason phrase or a generic message instead of their own `err.message` (Source: `src/middleware/errorHandler.js:159–177`).
 
 ## Security Features
 
@@ -920,14 +930,14 @@ server {
 
 ### Process Management & Signal Handling
 
-`setupGracefulShutdown()` registers four handlers (Source: `src/index.js:447–473`):
+`setupGracefulShutdown()` registers four handlers (Source: `src/index.js:459–504`):
 
 | Signal / Event | Action | Source line |
 |---|---|---|
-| `SIGTERM` | Initiate graceful shutdown (close HTTPS first, then HTTP, then `process.exit(0)`) | ~462 |
-| `SIGINT` (Ctrl+C) | Same as SIGTERM | ~463 |
-| `uncaughtException` | Log error, then initiate graceful shutdown via `'UNCAUGHT_EXCEPTION'` reason | ~465–468 |
-| `unhandledRejection` | Log error; **does not exit** (allows recovery) | ~470–472 |
+| `SIGTERM` | Initiate graceful shutdown (close HTTPS first, then HTTP, then `process.exit(0)`) | ~493 |
+| `SIGINT` (Ctrl+C) | Same as SIGTERM | ~494 |
+| `uncaughtException` | Log error, then initiate graceful shutdown via `'UNCAUGHT_EXCEPTION'` reason | ~496–499 |
+| `unhandledRejection` | Log error; **does not exit** (allows recovery) | ~501–503 |
 
 To benefit from this behavior in production:
 

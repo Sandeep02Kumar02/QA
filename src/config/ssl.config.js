@@ -2,8 +2,8 @@
  * SSL/TLS Configuration Module
  *
  * Provides the TLS options and certificate loading used to start the HTTPS
- * server. Follows the Mozilla intermediate profile for a balance of security
- * and client compatibility.
+ * server. Uses the Mozilla intermediate profile's protocol range and TLS 1.2
+ * cipher list for a balance of security and client compatibility.
  *
  * Features:
  * - TLS 1.2 minimum version (disables SSLv3, TLS 1.0, TLS 1.1)
@@ -23,10 +23,13 @@ import fs from 'node:fs';
 /**
  * Mozilla Intermediate Cipher Suite Profile
  *
- * Colon-separated OpenSSL cipher list that provides forward secrecy (ECDHE/DHE
- * key exchange) and authenticated encryption (AES-GCM, CHACHA20-POLY1305)
- * while remaining compatible with modern browsers (Chrome 27+, Firefox 31+,
- * Safari 9+, Edge 12+).
+ * Colon-separated OpenSSL list of the Mozilla intermediate TLS 1.2 suites. Each
+ * pairs ephemeral key exchange (forward secrecy) with authenticated encryption
+ * (AES-GCM, CHACHA20-POLY1305). The DHE-RSA suites also need a `dhparam`
+ * server option, which `sslConfig` and `getHTTPSOptions()` do not set, so only
+ * the ECDHE suites are negotiable. TLS 1.3 suites are not listed, so OpenSSL's
+ * defaults apply to TLS 1.3. Compatible browsers include Firefox 27+,
+ * Chrome 31+, Safari 9+ and Edge 12+.
  *
  * @constant
  * @type {string}
@@ -86,8 +89,8 @@ const getEnvironment = () => process.env.NODE_ENV || 'development';
  *
  * @property {string} minVersion - Minimum TLS version ('TLSv1.2')
  * @property {string} maxVersion - Maximum TLS version ('TLSv1.3')
- * @property {boolean} honorCipherOrder - Server selects cipher preference
- * @property {string} ciphers - Mozilla intermediate cipher suite string
+ * @property {boolean} honorCipherOrder - The server's cipher order, not the client's, picks the suite
+ * @property {string} ciphers - Mozilla intermediate TLS 1.2 cipher list (`MOZILLA_INTERMEDIATE_CIPHERS`)
  *
  * @example
  * import { sslConfig } from './config/ssl.config.js';
@@ -100,10 +103,14 @@ export const sslConfig = {
   /** TLS 1.3 adds a faster handshake, mandatory forward secrecy and a smaller attack surface. */
   maxVersion: 'TLSv1.3',
 
-  /** The server's cipher order takes precedence over the client's, so the strongest shared cipher is used. */
+  /**
+   * The server's order, not the client's, picks the suite: the first entry of
+   * `ciphers` (TLS 1.2) or of OpenSSL's default TLS 1.3 list that the client
+   * offers and the certificate's key type supports.
+   */
   honorCipherOrder: true,
 
-  /** Mozilla intermediate profile: strong ciphers that most modern clients support. */
+  /** Mozilla intermediate TLS 1.2 suites; TLS 1.3 uses the OpenSSL defaults. */
   ciphers: MOZILLA_INTERMEDIATE_CIPHERS
 };
 
@@ -146,12 +153,13 @@ const logMissingFile = (label, filePath) => {
 };
 
 /**
- * Checks whether both credentials files (private key and certificate) exist.
+ * Checks whether both credentials paths (private key and certificate) exist.
  *
- * Only existence is checked; the files are neither read nor validated. The
- * application uses this to decide whether to start the HTTPS server.
+ * Only existence is checked (`fs.existsSync`, so a directory also passes); the
+ * files are neither read nor validated. The application uses this to decide
+ * whether to start the HTTPS server.
  *
- * @returns {boolean} `true` if both files exist, `false` otherwise (including on any error)
+ * @returns {boolean} `true` if both paths exist, `false` otherwise (including on any error)
  *
  * @example
  * import { hasSSLCredentials } from './config/ssl.config.js';
@@ -181,7 +189,10 @@ export const hasSSLCredentials = () => {
  *    logged by its error code (`ENOENT` warning, `EACCES` error, other error).
  * 3. Content — an empty file is logged as an error.
  *
- * Synchronous reads are used because this runs once, at server startup.
+ * Intended for startup-time use. Nothing caches the result, so every call,
+ * including those made through `getHTTPSOptions()` and
+ * `getValidatedSSLCredentials()`, re-resolves the paths and re-checks and
+ * re-reads both files with blocking synchronous I/O.
  * Never throws: every failure is logged and yields `null`.
  *
  * @returns {{key: Buffer, cert: Buffer}|null} Key and certificate buffers, or
@@ -314,8 +325,9 @@ export const getValidatedSSLCredentials = () => {
 /**
  * Logs the current SSL configuration for debugging.
  *
- * Prints the environment, resolved paths, credential availability and TLS
- * settings to stdout without exposing any credential contents.
+ * Prints the environment, resolved paths, credential availability (path
+ * existence only, per `hasSSLCredentials()`) and TLS settings to stdout
+ * without exposing any credential contents.
  *
  * @returns {void}
  *

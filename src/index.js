@@ -120,9 +120,10 @@ if (process.env.TRUST_PROXY === 'true' || isProduction) {
 /**
  * Step 2: Rate Limiting
  *
- * Registered before any other middleware so abusive clients are rejected
- * before the request is processed further. Returns HTTP 429 when the limit
- * is exceeded.
+ * The first middleware this module registers (only Express's built-in
+ * `query` and `expressInit` run ahead of it), so abusive clients are rejected
+ * before CORS, Helmet, body parsing and routing. Returns HTTP 429 when the
+ * limit is exceeded.
  *
  * Default limits (overridable via `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX`):
  * - 100 requests per 15-minute window
@@ -133,8 +134,8 @@ app.use(generalLimiter);
 /**
  * Step 3: CORS Middleware
  *
- * Validates the request origin against the configured allowlist before any
- * other processing.
+ * Validates the request origin against the configured allowlist. Runs after
+ * the general rate limiter (Step 2) and before Helmet and body parsing.
  *
  * Configuration from cors.config.js:
  * - Dynamic origin validation function
@@ -357,11 +358,22 @@ const logStartupSummary = (httpsEnabled) => {
  *
  * Coordinates application boot in three phases:
  *   1. Always starts the HTTP listener on `PORT` (assigns `servers.http`)
- *   2. Starts the HTTPS listener on `HTTPS_PORT` when in production OR when
- *      SSL credentials are available (assigns `servers.https`); otherwise
- *      logs that the server runs in HTTP-only mode
+ *   2. Decides whether to start the HTTPS listener on `HTTPS_PORT`:
+ *      - In production, always calls `startHttpsServer()`, so missing
+ *        credentials produce its two `console.warn` lines instead of the
+ *        HTTP-only line below.
+ *      - Outside production (any other `NODE_ENV`, including unset), calls
+ *        `startHttpsServer()` only when `hasSSLCredentials()` is true.
+ *        Otherwise it skips HTTPS and logs
+ *        `[HTTPS] Development mode without SSL certificates. HTTP-only mode.`
+ *      A call assigns its result to `servers.https`: the server, or `null`
+ *      when the credentials are missing or unreadable (unreadable or empty
+ *      files log its single `console.error` line). A skipped call leaves
+ *      `servers.https` at `null`.
  *   3. Logs the configuration summary (`logStartupSummary()`) and registers
- *      the shutdown signal handlers (`setupGracefulShutdown()`)
+ *      the shutdown signal handlers (`setupGracefulShutdown()`). When no
+ *      HTTPS server was started, the summary shows `HTTPS Port: disabled`
+ *      and `✗ HTTPS/TLS Encryption`.
  *
  * Side effects:
  *   - Mutates the module-scoped `servers` holder
@@ -445,6 +457,25 @@ const closeServer = (server, label) => new Promise((resolve) => {
  * @see {@link https://nodejs.org/docs/latest/api/process.html#signal-events}
  */
 const setupGracefulShutdown = () => {
+  /**
+   * Runs the shutdown sequence for one trigger.
+   *
+   * Logs `[SERVER] <signal> received. Shutting down gracefully...` (preceded
+   * by a newline), awaits `closeServer()` for the HTTPS server and then the
+   * HTTP server (each only when set), logs `[SERVER] Graceful shutdown
+   * complete`, and calls `process.exit(0)`.
+   *
+   * The returned promise cannot reject (`closeServer()` never rejects) and
+   * does not settle: `process.exit(0)` ends the process first. The handlers
+   * below discard it.
+   *
+   * @param {string} signal - Trigger name interpolated into the first log line: `'SIGTERM'`, `'SIGINT'` or `'UNCAUGHT_EXCEPTION'`
+   * @returns {Promise<void>} Discarded by the callers
+   *
+   * @example
+   * // Internal to setupGracefulShutdown(), wired to each trigger:
+   * process.on('SIGTERM', () => shutdown('SIGTERM'));
+   */
   const shutdown = async (signal) => {
     console.log(`\n[SERVER] ${signal} received. Shutting down gracefully...`);
 
@@ -473,18 +504,27 @@ const setupGracefulShutdown = () => {
 };
 
 /**
- * True when this module is the program entry point.
+ * True when this module is treated as the program entry point.
  *
- * Considered the main module when EITHER:
- *   - `process.argv[1]` ends with `'index.js'` AND is not under
- *     `node_modules` (direct execution via `node src/index.js`), OR
+ * A filename heuristic, computed once at module evaluation. True when EITHER:
+ *   - `process.argv[1]` (the entry script's path) ends with `'index.js'` AND
+ *     does not contain `'node_modules'`, as with `node src/index.js`, OR
  *   - The `START_SERVER` environment variable equals `'true'` (explicit
- *     override for custom launcher scripts)
+ *     override for launchers whose path fails the test above). Because `||`
+ *     short-circuits, it is read only when the filename test is false.
  *
- * Lets tests and embedders import `app` without starting a listener.
+ * The filename test does not check that the entry script is this file. Any
+ * entry script whose path ends with `index.js` outside `node_modules` (such
+ * as a launcher at `server/index.js` or `app-index.js` that imports this
+ * module) counts as direct execution, so the import auto-starts the
+ * listeners unless `NO_AUTO_START=true` (or `NODE_ENV=test`) is already set
+ * when this module is evaluated, e.g. in the launching environment (see
+ * `shouldStart`). ES modules evaluate this module before the importer's own
+ * body runs, so assigning `process.env` in that body is too late.
  *
  * @constant
  * @type {boolean}
+ * @see shouldStart
  * @see {@link https://nodejs.org/docs/latest/api/process.html#processargv}
  */
 const isMainModule =
@@ -492,17 +532,24 @@ const isMainModule =
   process.env.START_SERVER === 'true';
 
 /**
- * True when the server SHOULD auto-start under the current environment.
+ * True when the server auto-starts; the `if (shouldStart)` block below then
+ * calls `startServer()`.
  *
- * Combines `isMainModule` with two suppression flags so tests and library
- * consumers can `import` `app` without spinning up a network listener:
- *   - `NODE_ENV === 'test'`     suppresses auto-start (Jest sets this implicitly)
+ * Combines `isMainModule` with two suppression flags. Setting either one
+ * before this module is evaluated lets tests and embedders `import` `app`
+ * without starting a listener:
+ *   - `NODE_ENV === 'test'`      suppresses auto-start (Jest's CLI sets
+ *     `NODE_ENV=test` when `NODE_ENV` is unset)
  *   - `NO_AUTO_START === 'true'` provides an explicit opt-out for embedders
  *
- * Both flags are read once, when this module is first evaluated.
+ * The result is computed once, at module evaluation; later changes to
+ * `process.env` have no effect. Because `&&` short-circuits, `NODE_ENV` is
+ * read only when `isMainModule` is true, and `NO_AUTO_START` only when
+ * `NODE_ENV` is not `'test'`.
  *
  * @constant
  * @type {boolean}
+ * @see isMainModule
  */
 const shouldStart =
   isMainModule && process.env.NODE_ENV !== 'test' && process.env.NO_AUTO_START !== 'true';
@@ -524,11 +571,11 @@ if (shouldStart) {
  * await request(app).get('/api/health').expect(200);
  *
  * @example
- * // In a custom launcher run as `node launcher.js`: process.argv[1] does not
- * // end with 'index.js', so the import does not auto-start the server.
- * // (An entry file that is itself named index.js must be started with
- * // NO_AUTO_START=true in the environment, because the flag is read when
- * // this module is evaluated, before the importing module's body runs.)
+ * // In a custom launcher run as `node launcher.js` (START_SERVER unset):
+ * // process.argv[1] does not end with 'index.js', so the import does not
+ * // auto-start the server. A launcher whose path does end with 'index.js'
+ * // must be started with NO_AUTO_START=true in its environment (see
+ * // isMainModule); otherwise the import itself starts the server.
  * import { startServer } from './src/index.js';
  * startServer();
  */

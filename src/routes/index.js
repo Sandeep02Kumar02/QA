@@ -84,11 +84,14 @@ router.get('/', (req, res) => {
  * Mount Health Check Routes
  *
  * Mounted at `/health` (externally `/api/health`); see health.routes.js for
- * the `/`, `/ready`, `/live` and `/info` probes. They use the public limiter
- * (30 requests/minute, 300 when `NODE_ENV=development`) so monitoring
- * systems can poll frequently.
+ * the `/`, `/ready`, `/live` and `/info` probes. Each probe counts against two
+ * limits: the app-wide general limiter mounted in `src/index.js` (by default
+ * 100 requests per 15-minute window, 1000 per 1-minute window when
+ * `NODE_ENV=development`) and, in addition, the health router's public
+ * limiter (30 requests per 1-minute window, 300 when `NODE_ENV=development`).
+ * Monitoring must poll within both; exceeding either returns HTTP 429.
  *
- * @see {@link ./health.routes.js}
+ * @see {@link ./health.routes.js} - limiter composition and exemptions
  */
 router.use('/health', healthRoutes);
 
@@ -108,11 +111,8 @@ router.use('/health', healthRoutes);
  *
  * // POST /api/users - Create a new user
  * router.post('/users',
- *   validateString('name', { min: 1, max: 100 }),
- *   validateEmail('email'),
- *   validateRequest,  // Must come after validation chains
- *   userController.createUser
- * );
+ *   validateString('name', { min: 1, max: 100 }), validateEmail('email'),
+ *   validateRequest, userController.createUser);
  *
  * // POST /api/orders - Create an order with multiple validations
  * router.post('/orders',
