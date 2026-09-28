@@ -26,15 +26,15 @@ Created by Blitzy
 
 ## Overview
 
-`secure-express-api` is a production-ready Node.js/Express.js API (v1.0.0, MIT-licensed) that demonstrates enterprise-grade security middleware composition. The project is organized as a single-process Node application whose security stack is layered in a deliberate order — IP-based rate limiting, CORS origin allowlisting, Helmet security headers, body parsing limits, route handlers, a 404 handler, and a centralized error handler — so each request passes through nine ordered middleware steps before it reaches a route handler (Source: `src/index.js:106–210`, `package.json`).
+`secure-express-api` is a production-ready Node.js/Express.js API (v1.0.0, MIT-licensed) that demonstrates enterprise-grade security middleware composition. The project is organized as a single-process Node application whose security stack is layered in a deliberate order — IP-based rate limiting, CORS origin allowlisting, Helmet security headers, body parsing limits, route handlers, a 404 handler, and a centralized error handler — so each request passes through nine ordered middleware steps before it reaches a route handler (Source: `src/index.js:106–210`, `package.json:3`, `package.json:31`).
 
-Under the hood the application binds two Node listeners — an `http.Server` on `PORT` and, when SSL credentials are present, an `https.Server` on `HTTPS_PORT` — and registers signal handlers (`SIGTERM`, `SIGINT`, `uncaughtException`, `unhandledRejection`) for graceful shutdown (Source: `src/index.js:264–504`). The security toolkit is composed from the following well-known libraries: [`helmet`](https://helmetjs.github.io/) for HTTP security headers, [`cors`](https://www.npmjs.com/package/cors) for cross-origin policy, [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) for IP-based throttling, [`express-validator`](https://express-validator.github.io/docs/) for input validation, and Node's native `https` module for TLS 1.2+ encryption (Source: `package.json` dependencies).
+Under the hood the application binds two Node listeners — an `http.Server` on `PORT` and, when SSL credentials are present, an `https.Server` on `HTTPS_PORT` — and registers signal handlers (`SIGTERM`, `SIGINT`, `uncaughtException`, `unhandledRejection`) for graceful shutdown (Source: `src/index.js:264–512`). The security toolkit is composed from the following well-known libraries: [`helmet`](https://helmetjs.github.io/) for HTTP security headers, [`cors`](https://www.npmjs.com/package/cors) for cross-origin policy, [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) for IP-based throttling, [`express-validator`](https://express-validator.github.io/docs/) for input validation, and Node's native `https` module for TLS 1.2+ encryption (Source: `package.json:32–38`, `src/index.js:31`, `src/config/ssl.config.js:101`).
 
 This README is the single authoritative reference for the project. It consolidates setup instructions, the full API surface, a deployment runbook, and an inline code walkthrough into one document so developers and operators can onboard, integrate, and operate the service without external context. The repository ships with a 140-test Jest + Supertest security regression suite under `tests/security/` that should be run after any change to confirm the security posture is preserved.
 
 ## Architecture
 
-The application is structured as four cooperating layers: a bootstrap (`src/index.js`) that wires everything together, a set of pure-data **configuration modules** under `src/config/` that own all environment-driven defaults, **middleware modules** under `src/middleware/` that implement security-conscious request handling, and **routers** under `src/routes/` that expose the public HTTP surface. A request flows top-down through this stack: the client hits the listener, the request is throttled, validated against the CORS policy, decorated with security headers, parsed, dispatched to the matching router, and either returned to the client as a success response or forwarded to the centralized error handler if any middleware throws. When SSL credentials are present the application emits both an HTTP and an HTTPS listener; otherwise it falls back to HTTP-only mode for development convenience (Source: `src/index.js:405–410`).
+The application is structured as four cooperating layers: a bootstrap (`src/index.js`) that wires everything together, a set of pure-data **configuration modules** under `src/config/` that own all environment-driven defaults, **middleware modules** under `src/middleware/` that implement security-conscious request handling, and **routers** under `src/routes/` that expose the public HTTP surface. A request flows top-down through this stack: the client hits the listener, the request is throttled, validated against the CORS policy, decorated with security headers, parsed, dispatched to the matching router, and either returned to the client as a success response or forwarded to the centralized error handler if any middleware throws. When SSL credentials are present the application emits both an HTTP and an HTTPS listener; otherwise it falls back to HTTP-only mode for development convenience (Source: `src/index.js:409–415`).
 
 ```mermaid
 graph TB
@@ -91,7 +91,7 @@ secure-express-api/
 | `src/routes/index.js` | `/api` aggregator, exposes `GET /api`, mounts `/health` |
 | `src/routes/health.routes.js` | Liveness/readiness/info probes under `/api/health` |
 
-> **Note on filenames:** The application's main entry point is **`src/index.js`** (declared via `"main": "src/index.js"` in `package.json`). There is no file named `server.js` in this repository — references to "server.js" elsewhere should be read as `src/index.js`.
+> **Note on filenames:** The application's main entry point is **`src/index.js`**, declared via `"main": "src/index.js"` in `package.json` and run by the `start` and `dev` scripts (Source: `package.json:6`, `package.json:11–12`). There is no file named `server.js` in this repository — references to "server.js" elsewhere should be read as `src/index.js`.
 
 ## Prerequisites
 
@@ -134,6 +134,8 @@ npm --version
    cp .env.example .env
    ```
 
+   The application does not read `.env` itself, so load it into the process environment before starting the server (see [Configuration](#configuration)).
+
 4. **Configure environment variables** (see [Configuration](#configuration))
 
 5. **Set up TLS certificates** (see [TLS/SSL Certificate Setup](#tlsssl-certificate-setup))
@@ -159,7 +161,7 @@ npm install --save-dev jest@^29.7.0 supertest@^7.0.0 nodemon@^3.1.0
 
 ## Configuration
 
-Environment variables are loaded from `.env` (copy from `.env.example`). The canonical template is [`.env.example`](./.env.example). Variables are listed below in the order they are first read by the application.
+The application reads its settings directly from `process.env` and does not load a `.env` file: it has no dotenv dependency, and neither the `start` nor the `dev` script passes `--env-file` (Source: `src/index.js:78–116`, `package.json:11–12`, `package.json:32–43`). The canonical template is [`.env.example`](./.env.example). Copy it to `.env`, then load that file into the process environment through your shell or supervisor (for example `set -a; . ./.env; set +a` before `npm start`, or systemd's `EnvironmentFile=`), or, on Node.js 20.6 or later, start the server with `node --env-file=.env src/index.js`. Each variable below is listed with the module that reads it.
 
 ### Configuration Reference
 
@@ -174,8 +176,8 @@ Environment variables are loaded from `.env` (copy from `.env.example`). The can
 | `RATE_LIMIT_WINDOW_MS` | `60000` (dev) / `900000` (prod) | Rate-limit window in milliseconds | `src/config/rateLimit.config.js` (`readPositiveIntEnv`, line ~168) |
 | `RATE_LIMIT_MAX` | `1000` (dev) / `100` (prod) | Maximum requests per window per IP | `src/config/rateLimit.config.js` (`readPositiveIntEnv`, line ~169) |
 | `TRUST_PROXY` | `false` | When `true` (or in production), Express trusts `X-Forwarded-*` headers for client IP. **Only enable when behind a trusted reverse proxy** to prevent IP spoofing. | `src/index.js` (~line 116) |
-| `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 530–532) |
-| `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 554–555) |
+| `START_SERVER` | unset | Set to `'true'` to force the server to auto-start when imported (overrides the `process.argv[1]` heuristic). | `src/index.js` (`isMainModule`, ~line 538–540) |
+| `NO_AUTO_START` | unset | Set to `'true'` to suppress auto-start (used by tests and embedders that import `app`). | `src/index.js` (`shouldStart`, ~line 562–563) |
 | `APP_VERSION` | unset | Fallback application version reported by `GET /api` and `GET /api/health/info` when `npm_package_version` is not injected. | `src/routes/index.js` (line 77), `src/routes/health.routes.js` (line 63) |
 | `RATE_LIMIT_WHITELIST` | unset | Reserved comma-separated list of IPs to skip rate limiting (consumed by skip helper). | `src/config/rateLimit.config.js` |
 
@@ -208,7 +210,7 @@ For environment-specific guidance see the [Environment-Specific Configuration](#
 
 ### Development Mode
 
-Start the application with auto-reload on file changes:
+Start the application with auto-reload on file changes; the `dev` script runs `nodemon src/index.js` (Source: `package.json:12`). It does not set `NODE_ENV`. With `NODE_ENV` unset the application runs in development mode (Source: `src/index.js:78`, `src/config/cors.config.js:26`, `src/config/helmet.config.js:30`, `src/config/ssl.config.js:81`, `src/middleware/errorHandler.js:43`), except that the rate limiter keeps its production limits: it applies its development limits only when `NODE_ENV=development` (Source: `src/config/rateLimit.config.js:28`).
 
 ```bash
 npm run dev
@@ -216,13 +218,15 @@ npm run dev
 
 ### Production Mode
 
-Start the application for production:
+Start the application for production; the `start` script runs `node src/index.js` without file watching (Source: `package.json:11`). It does not set `NODE_ENV`, so export `NODE_ENV=production` for production behavior (Source: `src/index.js:78`).
 
 ```bash
 npm start
 ```
 
 ### Available npm Scripts
+
+The scripts are defined in `package.json` (Source: `package.json:10–15`):
 
 | Script | Command | Description |
 |--------|---------|-------------|
@@ -243,7 +247,7 @@ curl http://localhost:3000/api/health
 curl -k https://localhost:3443/api/health
 ```
 
-Expected response:
+Expected response (Source: `src/routes/health.routes.js:80–85`):
 ```json
 {
   "status": "healthy",
@@ -258,10 +262,10 @@ For the full API surface see the [API Reference](#api-reference) section. For pr
 ### Conventions
 
 - All endpoints are mounted under `/api` because `src/index.js` mounts the router with `app.use('/api', routes)` (Source: `src/index.js:190`).
-- All responses are JSON with a leading `success` boolean (when applicable) or a `status` string (for health probes).
-- All timestamps use ISO 8601 (`new Date().toISOString()`).
+- Response bodies are JSON with a leading `success` boolean (`GET /api` and the error, validation, and 429 envelopes) or a leading `status` string (health probes) (Source: `src/routes/index.js:74–80`, `src/middleware/errorHandler.js:116–122`, `src/middleware/validator.js:36–45`, `src/middleware/rateLimiter.js:72–84`, `src/routes/health.routes.js:80–177`). The exception is a CORS preflight (`OPTIONS`) request from an allowed origin, which the cors middleware answers itself with an empty 200 body (Source: `src/index.js:146`, `src/config/cors.config.js:186–193`).
+- All timestamps are ISO 8601 strings from `toISOString()`: every `timestamp` field is `new Date().toISOString()`, and the 429 envelope's `resetTime` is `new Date(info.resetTime).toISOString()` (Source: `src/routes/index.js:78`, `src/routes/health.routes.js:83`, `src/routes/health.routes.js:118`, `src/routes/health.routes.js:143`, `src/routes/health.routes.js:171`, `src/middleware/errorHandler.js:119`, `src/middleware/rateLimiter.js:83`).
 - Rate limits stack rather than substitute: `generalLimiter` applies app-wide, before routing, and `/api/health/*` routes additionally apply `publicLimiter`, so each health probe counts against both (Source: `src/index.js:132`, `src/routes/health.routes.js:52`).
-- All errors follow the centralized envelope from `src/middleware/errorHandler.js`.
+- Errors passed to `next(err)`, including CORS rejections and the 404 from `notFoundHandler`, get the centralized envelope that `errorHandler` builds with `formatErrorResponse` (Source: `src/middleware/errorHandler.js:115–184`, `src/middleware/errorHandler.js:285–296`). Two envelopes are sent directly by their middleware instead and carry no `timestamp`, `path`, or `method`: the limiters' 429 envelope and the 400 envelope from `validateRequest` (Source: `src/middleware/rateLimiter.js:72–84`, `src/middleware/validator.js:35–45`). An error whose status coerces to `NaN` is passed through by `resolveStatusCode` and answered by Express's default HTML 500 page instead (Source: `src/middleware/errorHandler.js:247–252`).
 
 ### Endpoints
 
@@ -399,7 +403,7 @@ curl http://localhost:3000/api/health/info
 
 ### Rate Limit Profiles
 
-The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 104–168 for the profiles; lines 207–226 for `createCustomLimiter`):
+The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js:104–168` for the profiles, `src/middleware/rateLimiter.js:207–226` for `createCustomLimiter`):
 
 | Profile | Window | Limit | Applied To | 429 Error Code |
 |---|---|---|---|---|
@@ -416,7 +420,7 @@ entries, and loopback addresses in development) bypass `generalLimiter` only
 (Source: `src/index.js:132`, `src/config/rateLimit.config.js:80`,
 `src/config/rateLimit.config.js:125–139`, `src/routes/health.routes.js:52`).
 
-When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js` lines 72–84 for the envelope; lines 106–111 for the `generalLimiter` fields):
+When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js:72–84` for the envelope, `src/middleware/rateLimiter.js:106–111` for the `generalLimiter` fields):
 
 ```json
 {
@@ -431,11 +435,11 @@ When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests
 }
 ```
 
-The response includes `RateLimit-*` headers per [draft-8 of the IETF RateLimit header standard](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/).
+Each limiter that counts a request adds its policy to the `RateLimit-Policy` and `RateLimit` headers defined by [draft-8 of the IETF RateLimit header standard](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/), so a health probe that `generalLimiter` does not exempt carries entries from both `generalLimiter` and `publicLimiter`, and a 429 response also carries `Retry-After`. The legacy `X-RateLimit-*` headers are disabled (Source: `src/config/rateLimit.config.js:170–171`, `src/config/rateLimit.config.js:199–200`, `src/config/rateLimit.config.js:228–229`, `src/middleware/rateLimiter.js:220–221`).
 
 ### Error Responses
 
-The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 80–184, function `formatErrorResponse`).
+The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js:115–184`, function `formatErrorResponse`).
 
 **Base envelope:**
 
@@ -473,14 +477,14 @@ This section provides an annotated tour of `src/index.js` and the modules it com
 
 The bootstrap performs the following steps in order:
 
-1. Import `express`, `helmet`, `cors`, and Node's `http`/`https` modules.
-2. Import config modules (`corsOptions`, `helmetConfig`, `sslConfig`, `hasSSLCredentials`, `getHTTPSOptions`).
-3. Import middleware (`generalLimiter`, `errorHandler`, `notFoundHandler`).
-4. Import `routes` from `./routes/index.js`.
-5. Create the Express `app` instance (Source: `src/index.js` line 51).
-6. Read environment: `isProduction`, `PORT`, `HTTPS_PORT` (Source: `src/index.js` lines 78–103).
-7. Apply the nine-step middleware stack (Source: `src/index.js` lines 106–210).
-8. Call `startServer()` if `shouldStart` is true (Source: `src/index.js` lines 557–559).
+1. Import `express`, `helmet`, `cors`, and Node's `http`/`https` modules (Source: `src/index.js:28–32`).
+2. Import config modules (`corsOptions`, `helmetConfig`, `sslConfig`, `hasSSLCredentials`, `getHTTPSOptions`) (Source: `src/index.js:34–36`).
+3. Import middleware (`generalLimiter`, `errorHandler`, `notFoundHandler`) (Source: `src/index.js:37–38`).
+4. Import `routes` from `./routes/index.js` (Source: `src/index.js:39`).
+5. Create the Express `app` instance (Source: `src/index.js:51`).
+6. Read environment: `isProduction`, `PORT`, `HTTPS_PORT` (Source: `src/index.js:78–103`).
+7. Apply the nine-step middleware stack (Source: `src/index.js:106–210`).
+8. Call `startServer()` if `shouldStart` is true (Source: `src/index.js:565–567`).
 
 ```mermaid
 flowchart TD
@@ -499,13 +503,17 @@ flowchart TD
     CloseHttp --> Exit[process.exit 0]
 ```
 
-The auto-start gate uses a filename heuristic to tell direct execution (`node src/index.js`) from an import (tests, embedders). It does not check that the entry script is this file: an importing entry script whose own path ends in `index.js` outside `node_modules`, or any process started with `START_SERVER=true`, auto-starts the server on import unless `NO_AUTO_START=true` or `NODE_ENV=test` is set before this module is evaluated (Source: `src/index.js:530–559`):
+The auto-start gate uses a filename heuristic to tell direct execution (`node src/index.js`) from an import (tests, embedders). It does not check that the entry script is this file: an importing entry script whose own path ends in `index.js` outside `node_modules`, or any process started with `START_SERVER=true`, auto-starts the server on import unless `NO_AUTO_START=true` or `NODE_ENV=test` is set before this module is evaluated (Source: `src/index.js:538–567`). The heuristic is the `isMainModule` declaration:
 
 ```javascript
-const isMainModule = (process.argv[1]?.endsWith('index.js') && !process.argv[1].includes('node_modules')) || process.env.START_SERVER === 'true';
-const shouldStart = isMainModule && process.env.NODE_ENV !== 'test' && process.env.NO_AUTO_START !== 'true';
-if (shouldStart) { startServer(); }
+const isMainModule =
+  (process.argv[1]?.endsWith('index.js') && !process.argv[1].includes('node_modules')) ||
+  process.env.START_SERVER === 'true';
 ```
+
+Source: `src/index.js:538–540`
+
+`shouldStart` combines `isMainModule` with the two suppression flags: it is false when `NODE_ENV` is `'test'` or `NO_AUTO_START` is `'true'`, and, like `isMainModule`, it is computed once at module evaluation (Source: `src/index.js:562–563`). Only when `shouldStart` is true does the `if (shouldStart)` block call `startServer()`; otherwise importing the module starts no listener and only provides the `app` and `startServer` exports (Source: `src/index.js:565–567`, `src/index.js:590`).
 
 ### Middleware Pipeline
 
@@ -544,7 +552,7 @@ sequenceDiagram
 
 ### CORS Origin Validation
 
-The CORS middleware uses a dynamic origin validator (Source: `src/config/cors.config.js` line 151, function `originValidator`, which applies `isOriginAllowed` at line 120) with the following decision logic:
+The CORS middleware uses a dynamic origin validator (Source: `src/config/cors.config.js:151`, function `originValidator`, which applies `isOriginAllowed` at `src/config/cors.config.js:120`) with the following decision logic:
 
 - Requests without an `Origin` header are allowed (same-origin, server-to-server, curl, Postman).
 - Origins in the configured allowlist are allowed.
@@ -581,15 +589,17 @@ For limit values and 429 response shapes see the [Rate Limit Profiles](#rate-lim
 
 ### Input Validation Pipeline
 
-`src/middleware/validator.js` exports `validateRequest` (the gate that converts pending `express-validator` errors into a 400 response) plus per-type chain factories (`validateString`, `validateEmail`, `validateInteger`, `validateBoolean`, `validateId`) and sanitizers (`sanitizeString`, `sanitizeHtml`, `sanitizeArray`). A typical usage pattern is (Source: `src/routes/index.js:113–115`):
+`src/middleware/validator.js` exports `validateRequest` (the gate that converts pending `express-validator` errors into a 400 response) plus per-type chain factories (`validateString`, `validateEmail`, `validateInteger`, `validateBoolean`, `validateId`) and sanitizers (`sanitizeString`, `sanitizeHtml`, `sanitizeArray`) (Source: `src/middleware/validator.js:544–570`). A route lists its validator chains first and `validateRequest` after them, just before the handler: each chain records its failures on the request and passes it on, and `validateRequest` then answers 400 with the validation envelope when any chain failed, or calls `next()` otherwise (Source: `src/middleware/validator.js:32–52`). No built-in route validates input yet; the JSDoc of the `validateRequest` re-export in `src/routes/index.js` shows this ordering for hypothetical `/users` and `/orders` routes, as documentation rather than running code (Source: `src/routes/index.js:98–127`). When every chain passes, `validateRequest` runs:
 
 ```javascript
-router.post('/users',
-  validateString('name', { min: 1, max: 100 }), validateEmail('email'),
-  validateRequest, userController.createUser);
+  req.validatedData = matchedData(req, { includeOptionals: false });
+
+  next();
 ```
 
-After `validateRequest` succeeds, `req.validatedData` contains only the validated and sanitized fields, eliminating accidental use of unvalidated input (Source: `src/middleware/validator.js:32–52`).
+Source: `src/middleware/validator.js:49–51`
+
+`req.validatedData` therefore contains only the validated and sanitized fields, eliminating accidental use of unvalidated input (Source: `src/middleware/validator.js:48–51`).
 
 ### Error Handling
 
@@ -864,7 +874,7 @@ This repository ships without Docker images, Kubernetes manifests, or CI/CD pipe
 - [ ] Private key permissions set to `chmod 600`
 - [ ] `.env` is in `.gitignore` (verify before deploy)
 - [ ] Rate limits sized for expected production traffic
-- [ ] CORS origins explicitly whitelisted for production hostnames only
+- [ ] CORS origin allowlist (`CORS_ALLOWED_ORIGINS`) contains production hostnames only
 - [ ] `TRUST_PROXY=true` set if behind reverse proxy / load balancer
 - [ ] `NODE_ENV=production` set
 - [ ] Security tests pass: `npm run test:security`
@@ -900,7 +910,7 @@ There are three certificate provisioning paths; the [TLS/SSL Certificate Setup](
 
 ### Reverse Proxy Configuration
 
-When running behind a reverse proxy or load balancer (nginx, AWS ALB, Cloudflare, etc.), set `TRUST_PROXY=true` so Express trusts the `X-Forwarded-*` headers (Source: `src/index.js` ~line 116). Without this:
+When running behind a reverse proxy or load balancer (nginx, AWS ALB, Cloudflare, etc.), set `TRUST_PROXY=true` so Express trusts the `X-Forwarded-*` headers (Source: `src/index.js:116–118`). Without this:
 
 - `req.ip` returns the proxy's IP, not the real client's, so `express-rate-limit` throttles all requests to the same upstream and effectively bans every legitimate user.
 - Logs report the proxy IP instead of the client IP, blinding incident response.
@@ -930,14 +940,14 @@ server {
 
 ### Process Management & Signal Handling
 
-`setupGracefulShutdown()` registers four handlers (Source: `src/index.js:459–504`):
+`setupGracefulShutdown()` registers four handlers (Source: `src/index.js:467–512`):
 
 | Signal / Event | Action | Source line |
 |---|---|---|
-| `SIGTERM` | Initiate graceful shutdown (close HTTPS first, then HTTP, then `process.exit(0)`) | ~493 |
-| `SIGINT` (Ctrl+C) | Same as SIGTERM | ~494 |
-| `uncaughtException` | Log error, then initiate graceful shutdown via `'UNCAUGHT_EXCEPTION'` reason | ~496–499 |
-| `unhandledRejection` | Log error; **does not exit** (allows recovery) | ~501–503 |
+| `SIGTERM` | Initiate graceful shutdown (close HTTPS first, then HTTP, then `process.exit(0)`) | ~501 |
+| `SIGINT` (Ctrl+C) | Same as SIGTERM | ~502 |
+| `uncaughtException` | Log error, then initiate graceful shutdown via `'UNCAUGHT_EXCEPTION'` reason | ~504–507 |
+| `unhandledRejection` | Log error; **does not exit** (allows recovery) | ~509–511 |
 
 To benefit from this behavior in production:
 
@@ -979,19 +989,19 @@ If any of these commands fail, consult the [Troubleshooting](#troubleshooting) s
 
 #### Certificate Errors
 
-**Problem:** `ENOENT: no such file or directory` for SSL certificates
+**Problem:** HTTPS does not start because the TLS credentials (the private key and certificate files) are missing. The server keeps serving HTTP and logs `[HTTPS] SSL certificates not found. HTTPS server not started.` in production, or `[HTTPS] Development mode without SSL certificates. HTTP-only mode.` in any other environment; the startup summary then shows `HTTPS Port: disabled` (Source: `src/index.js:307–310`, `src/index.js:411–415`, `src/index.js:348`). Both files are checked for existence before they are read, so an `ENOENT` read error, logged as `[SSL] Certificate file not found: <path>`, appears only if a file disappears between that check and the read (Source: `src/config/ssl.config.js:173–180`, `src/config/ssl.config.js:237–238`).
 
-**Solution:** Ensure certificates exist and paths are correct:
+**Solution:** Ensure both files exist at the paths the server resolves: `SSL_KEY_PATH` and `SSL_CERT_PATH` when set; otherwise `./certificates/dev-key.pem` and `./certificates/dev-cert.pem` in development (including unset `NODE_ENV`), `/etc/ssl/private/server.key` and `/etc/ssl/certs/server.crt` in production, and `./certificates/key.pem` and `./certificates/cert.pem` in any other environment (Source: `src/config/ssl.config.js:59–72`, `src/config/ssl.config.js:127–134`):
 ```bash
 ls -la certificates/
-# Verify key.pem and cert.pem exist
+# Verify the files named by SSL_KEY_PATH and SSL_CERT_PATH exist (development defaults: dev-key.pem, dev-cert.pem)
 ```
 
 #### CORS Errors
 
-**Problem:** `Access-Control-Allow-Origin` header missing
+**Problem:** `Access-Control-Allow-Origin` header missing. The origin validator rejects an origin that is not allowed by passing a CORS error to `errorHandler`, which answers HTTP 500 with `error: "CORS_ERROR"` and no `Access-Control-Allow-Origin` header (Source: `src/config/cors.config.js:151–156`, `src/config/cors.config.js:187`, `src/middleware/errorHandler.js:149–155`, `src/middleware/errorHandler.js:247–252`).
 
-**Solution:** Check `CORS_ALLOWED_ORIGINS` includes your frontend URL:
+**Solution:** Check `CORS_ALLOWED_ORIGINS` includes your frontend URL. Each comma-separated entry is trimmed and must equal the request's `Origin` exactly, including scheme and port; in production only these entries are allowed (Source: `src/config/cors.config.js:71–74`, `src/config/cors.config.js:89–96`, `src/config/cors.config.js:120–128`):
 ```bash
 echo $CORS_ALLOWED_ORIGINS
 # Verify your origin is listed
@@ -999,9 +1009,9 @@ echo $CORS_ALLOWED_ORIGINS
 
 #### Rate Limit Exceeded
 
-**Problem:** Receiving 429 Too Many Requests
+**Problem:** Receiving 429 Too Many Requests. The limiter's 429 envelope reports `retryAfter`, the whole seconds until its window resets (Source: `src/middleware/rateLimiter.js:68–85`).
 
-**Solution:** Wait for the rate limit window to reset, or increase limits in development:
+**Solution:** Wait for the rate limit window to reset, or increase limits in development. `RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX` set the `generalLimiter` window and limit; they accept positive integers only and are read once at startup, so restart after changing them. The `publicLimiter` on `/api/health/*` has no override (Source: `src/config/rateLimit.config.js:101–105`, `src/config/rateLimit.config.js:168–169`, `src/config/rateLimit.config.js:225–227`):
 ```bash
 RATE_LIMIT_WINDOW_MS=60000
 RATE_LIMIT_MAX=1000
@@ -1021,9 +1031,9 @@ kill -9 <PID>
 
 #### Reverse Proxy / Wrong Client IP in Rate Limit
 
-**Problem:** All requests appear to come from the same IP (the proxy's), causing rate-limit blocks for everyone.
+**Problem:** All requests appear to come from the same IP (the proxy's), causing rate-limit blocks for everyone. Without trust proxy, `req.ip` is the proxy's address, and the limiters key clients by `req.ip` through express-rate-limit's default key generator; `src/index.js` turns trust proxy on only when `TRUST_PROXY=true` or `NODE_ENV=production` (Source: `src/index.js:116–118`, `src/config/rateLimit.config.js:13–15`, `src/config/rateLimit.config.js:167–179`).
 
-**Solution:** Set `TRUST_PROXY=true` in `.env` AND ensure your proxy sends `X-Forwarded-For` correctly (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in nginx). See [Reverse Proxy Configuration](#reverse-proxy-configuration) for a complete example.
+**Solution:** Set `TRUST_PROXY=true` in the process environment (for example in the `.env` file your shell or supervisor loads) AND ensure your proxy sends `X-Forwarded-For` correctly (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` in nginx). The skip helper's `RATE_LIMIT_WHITELIST` and development loopback exemptions compare the same `req.ip` (Source: `src/config/rateLimit.config.js:125–139`). See [Reverse Proxy Configuration](#reverse-proxy-configuration) for a complete example.
 
 #### Missing CA Certificate Chain
 

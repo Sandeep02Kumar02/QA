@@ -335,6 +335,10 @@ const startHttpsServer = (port) => {
  *
  * @param {boolean} httpsEnabled - Whether an HTTPS listener was started
  * @returns {void}
+ *
+ * @example
+ * // Inside startServer(), after the HTTP listener starts and HTTPS is started or skipped:
+ * logStartupSummary(Boolean(servers.https));
  */
 const logStartupSummary = (httpsEnabled) => {
   console.log(BANNER_RULE);
@@ -424,6 +428,10 @@ const startServer = () => {
  * @param {http.Server | https.Server} server - Server to close
  * @param {string} label - Log prefix, `'HTTP'` or `'HTTPS'`
  * @returns {Promise<void>} Resolves once the server's close callback has run
+ *
+ * @example
+ * // Inside the shutdown sequence, HTTPS is closed before HTTP:
+ * await closeServer(servers.https, 'HTTPS');
  */
 const closeServer = (server, label) => new Promise((resolve) => {
   server.close(() => {
