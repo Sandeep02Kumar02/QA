@@ -3,13 +3,17 @@
  *
  * Provides preconfigured limiters for different endpoint types, plus a factory
  * for custom limiters, that protect API endpoints from DoS and brute force
- * attacks using express-rate-limit. Every limiter answers an exceeded limit
- * with an HTTP 429 JSON envelope built by `createRateLimitHandler`: a shared
- * base of `success`, `message`, `error`, `type`, `retryAfter`, and
- * `resetTime`, plus profile-specific fields placed between `retryAfter` and
- * `resetTime`. `generalLimiter` and `createCustomLimiter` limiters add `limit`
- * and `remaining`, `authLimiter` adds `suggestion`, and `publicLimiter` adds
- * neither.
+ * attacks using express-rate-limit. With the handler this module supplies and
+ * a store that reports `resetTime` (as the default MemoryStore does), a limiter
+ * answers an exceeded limit with an HTTP 429 JSON envelope built by
+ * `createRateLimitHandler`: a shared base of `success`, `message`, `error`,
+ * `type`, `retryAfter`, and `resetTime`, plus profile-specific fields placed
+ * between `retryAfter` and `resetTime`. `generalLimiter` and
+ * `createCustomLimiter` limiters add `limit` and `remaining`, `authLimiter`
+ * adds `suggestion`, and `publicLimiter` adds neither. A `handler` passed to
+ * `createCustomLimiter` replaces this envelope, and a store that reports no
+ * `resetTime` sends the request to the error-handling middleware instead (see
+ * `createRateLimitHandler`).
  *
  * Security Features:
  * - IP-based request throttling
@@ -168,8 +172,8 @@ export const publicLimiter = rateLimit({
  *
  * Creates a limiter with custom configuration options. Use this when you need
  * a limiter with specific settings that don't match the preconfigured limiters.
- * Its 429 envelope has the general limiter's shape, with the caller's
- * `message` and `type`.
+ * Unless `handler` is overridden, its 429 envelope has the general limiter's
+ * shape, with the caller's `message` and `type`.
  *
  * Any other express-rate-limit option (for example `keyGenerator` or `store`)
  * is passed through and overrides the defaults set here, including `handler`.

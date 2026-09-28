@@ -18,11 +18,17 @@
  *   (see `resolveStatusCode`)
  *
  * Production exposure: normalization changes only the HTTP status, never the body.
- * In every environment, production included, the body carries unchanged the
- * error's own `message` for operational errors (`createError`, `notFoundHandler`),
- * rate-limit errors and errors with an `errors` array, that `errors` array itself,
- * and the error's own `code` for operational errors and errors with a status.
- * Never put secrets or internal details in those properties.
+ * In every environment, production included, the first matching
+ * `formatErrorResponse` rule passes these caller-controlled values through:
+ * - rule 2 (`errors` array): that array, and `message` when non-empty
+ * - rule 3 (rate limit): `message` when non-empty; `error` is always
+ *   'RATE_LIMIT_EXCEEDED', never the error's own `code`
+ * - rule 5 (operational: `createError`, `notFoundHandler`): `message` as is, and
+ *   `code` when truthy
+ * - rule 6 (error with a status): `code` when truthy
+ * An error matched by an earlier rule never reaches a later one, so, for
+ * example, an operational error whose message mentions CORS gets the fixed CORS
+ * envelope. Never put secrets or internal details in these properties.
  *
  * @module middleware/errorHandler
  * @see https://expressjs.com/en/guide/error-handling.html
@@ -221,9 +227,9 @@ const logError = (err, req) => {
  * status line does not reveal which server failure occurred.
  *
  * This normalizes the status only. The body comes from `formatErrorResponse`,
- * which in production too sends the error's own `message` for operational,
- * rate-limit and `errors`-array errors, and the `code` of operational errors and
- * errors with a status, whatever status is picked here.
+ * whose first matching rule may pass the error's own `message` or `code`
+ * through in production too (see "Production exposure" in the module
+ * description), whatever status is picked here.
  *
  * The error's status is not type-checked. The range checks compare it after
  * numeric coercion, so a truthy non-number they do not reject is returned
@@ -252,10 +258,11 @@ const resolveStatusCode = (err) => {
  * Must be registered LAST in the middleware stack to catch all errors.
  *
  * Features:
- * - No stack traces in production responses. Production replaces the message only
- *   of errors outside the validation, rate-limit, CORS and operational categories;
- *   operational, rate-limit and `errors`-array messages, and the `code` of
- *   operational errors and errors with a status, are sent unchanged
+ * - No stack traces in production responses. Production replaces the message
+ *   only of errors outside the validation, rate-limit, CORS and operational
+ *   categories; the rule that matches first may still pass the error's own
+ *   `message` or truthy `code` through (see "Production exposure" in the module
+ *   description)
  * - HTTP status normalization via `resolveStatusCode`, which never alters the body
  * - Consistent JSON error format, except for a status that coerces to NaN (see
  *   `resolveStatusCode`)

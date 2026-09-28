@@ -191,8 +191,11 @@ export const hasSSLCredentials = () => {
  *
  * Intended for startup-time use. Nothing caches the result, so every call,
  * including those made through `getHTTPSOptions()` and
- * `getValidatedSSLCredentials()`, re-resolves the paths and re-checks and
- * re-reads both files with blocking synchronous I/O.
+ * `getValidatedSSLCredentials()`, re-resolves the paths and repeats the
+ * stages above with blocking synchronous I/O. The first failure ends the
+ * call: a missing key skips the certificate's existence check, and a failed
+ * key read skips the certificate read, so both files are read only when both
+ * exist and the key read succeeds.
  * Never throws: every failure is logged and yields `null`.
  *
  * @returns {{key: Buffer, cert: Buffer}|null} Key and certificate buffers, or

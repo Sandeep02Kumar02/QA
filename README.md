@@ -399,7 +399,7 @@ curl http://localhost:3000/api/health/info
 
 ### Rate Limit Profiles
 
-The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 100–164 for the profiles; lines 203–222 for `createCustomLimiter`):
+The application exposes three rate-limit profiles plus a custom factory (Source: `src/middleware/rateLimiter.js` lines 104–168 for the profiles; lines 207–226 for `createCustomLimiter`):
 
 | Profile | Window | Limit | Applied To | 429 Error Code |
 |---|---|---|---|---|
@@ -416,7 +416,7 @@ entries, and loopback addresses in development) bypass `generalLimiter` only
 (Source: `src/index.js:132`, `src/config/rateLimit.config.js:80`,
 `src/config/rateLimit.config.js:125–139`, `src/routes/health.routes.js:52`).
 
-When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js` lines 68–80 for the envelope; lines 102–107 for the `generalLimiter` fields):
+When the limit is exceeded, the server responds with `HTTP 429 Too Many Requests`. Example response (Source: `src/middleware/rateLimiter.js` lines 72–84 for the envelope; lines 106–111 for the `generalLimiter` fields):
 
 ```json
 {
@@ -435,7 +435,7 @@ The response includes `RateLimit-*` headers per [draft-8 of the IETF RateLimit h
 
 ### Error Responses
 
-The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 74–178, function `formatErrorResponse`).
+The application uses a centralized error envelope (Source: `src/middleware/errorHandler.js` lines 80–184, function `formatErrorResponse`).
 
 **Base envelope:**
 
@@ -459,11 +459,11 @@ The application uses a centralized error envelope (Source: `src/middleware/error
 | CORS rejection | 4xx (typically 500 from Express) | message includes "CORS"; `error: "CORS_ERROR"` | `CORS_ERROR` |
 | Operational | from `err.status` | `error: err.code` | `OPERATIONAL_ERROR` (default) |
 | HTTP error (with `status`/`statusCode`) | as set | `error: HTTP_<status>` | e.g., `HTTP_404` |
-| 404 (`notFoundHandler`) | 404 | `error: "OPERATIONAL_ERROR"`; `message` starts with `"Route not found:"` (this is a specialization of the Operational row above — `notFoundHandler` constructs an operational error without a `code`, so it flows through the `OPERATIONAL_ERROR` default at `src/middleware/errorHandler.js:155`) | `OPERATIONAL_ERROR` |
+| 404 (`notFoundHandler`) | 404 | `error: "OPERATIONAL_ERROR"`; `message` starts with `"Route not found:"` (this is a specialization of the Operational row above — `notFoundHandler` constructs an operational error without a `code`, so it flows through the `OPERATIONAL_ERROR` default at `src/middleware/errorHandler.js:161`) | `OPERATIONAL_ERROR` |
 | Generic (development only) | 500 | extra `error` and `stack` fields | `Error` |
 | Generic (production) | 500 | minimal envelope (no stack) | n/a |
 
-> **Note:** In **production** mode, error envelopes are stripped of stack traces and overly specific messages to avoid information disclosure. In **development**, the envelope includes `stack` and the original `err.message` for debugging (Source: `src/middleware/errorHandler.js:168–177`).
+> **Note:** In **production** mode, error envelopes are stripped of stack traces and overly specific messages to avoid information disclosure. In **development**, the envelope includes `stack` and the original `err.message` for debugging (Source: `src/middleware/errorHandler.js:174–183`).
 
 ## Code Walkthrough
 
@@ -572,10 +572,10 @@ The `helmetConfig` object configures Helmet to apply Content-Security-Policy (CS
 
 `src/middleware/rateLimiter.js` exports three preconfigured limiters and one factory:
 
-- **`generalLimiter`** — applied globally to `/api` (Source: `src/middleware/rateLimiter.js:100`).
-- **`authLimiter`** — strict 5-per-15-min limiter for authentication endpoints; not yet wired to any route, available for future use (Source: `src/middleware/rateLimiter.js:130`).
-- **`publicLimiter`** — applied to all `/api/health/*` routes (Source: `src/middleware/rateLimiter.js:157`, mounted in `src/routes/health.routes.js:52`).
-- **`createCustomLimiter(options)`** — factory that returns a new limiter with a caller-supplied `windowMs`, `limit`, `message`, `type`, and optional `skip` function (Source: `src/middleware/rateLimiter.js:203`).
+- **`generalLimiter`** — applied globally to `/api` (Source: `src/middleware/rateLimiter.js:104`).
+- **`authLimiter`** — strict 5-per-15-min limiter for authentication endpoints; not yet wired to any route, available for future use (Source: `src/middleware/rateLimiter.js:134`).
+- **`publicLimiter`** — applied to all `/api/health/*` routes (Source: `src/middleware/rateLimiter.js:161`, mounted in `src/routes/health.routes.js:52`).
+- **`createCustomLimiter(options)`** — factory that returns a new limiter with a caller-supplied `windowMs`, `limit`, `message`, `type`, and optional `skip` function (Source: `src/middleware/rateLimiter.js:207`).
 
 For limit values and 429 response shapes see the [Rate Limit Profiles](#rate-limit-profiles) table above.
 
@@ -593,7 +593,7 @@ After `validateRequest` succeeds, `req.validatedData` contains only the validate
 
 ### Error Handling
 
-The centralized `errorHandler` (default export of `src/middleware/errorHandler.js`) is the last middleware in the stack and produces the JSON envelope documented in [API Reference → Error Responses](#error-responses). It logs every error with request metadata via `logError`, normalizes the response status code via `resolveStatusCode` (codes outside 100–599 become 500, and in production every 5xx becomes 500), and removes the `X-Powered-By` header on every error response (Source: `src/middleware/errorHandler.js:278–289`, `src/middleware/errorHandler.js:241–246`). `resolveStatusCode` changes only the status code, never the body: operational error messages (from `createError` and `notFoundHandler`) remain caller-controlled and are sent as-is in every environment, production included, as are the messages of rate-limit and `errors`-array errors and the `code` of operational errors and errors with a status, so these values must never carry secrets or internal details (Source: `src/middleware/errorHandler.js:126–141`, `src/middleware/errorHandler.js:151–166`). The companion `notFoundHandler` is registered just before `errorHandler` and converts unmatched routes into a 404 operational error that flows through the same pipeline (Source: `src/middleware/errorHandler.js:312–317`). In production, the envelope never includes `stack`, and errors outside the validation, rate-limit, CORS, and operational categories get the status reason phrase or a generic message instead of their own `err.message` (Source: `src/middleware/errorHandler.js:159–177`).
+The centralized `errorHandler` (default export of `src/middleware/errorHandler.js`) is the last middleware in the stack and produces the JSON envelope documented in [API Reference → Error Responses](#error-responses). It logs every error with request metadata via `logError`, normalizes the response status code via `resolveStatusCode` (codes outside 100–599 become 500, and in production every 5xx becomes 500), and removes the `X-Powered-By` header on every error response (Source: `src/middleware/errorHandler.js:285–296`, `src/middleware/errorHandler.js:247–252`). `resolveStatusCode` changes only the status code, never the body. In every environment, production included, the first matching envelope rule passes caller-controlled values through: an operational error (from `createError` or `notFoundHandler`) sends its own `message` as-is and its `code` when set, a rate-limit or `errors`-array error sends its own `message` when non-empty (a rate-limit error always reports `error: "RATE_LIMIT_EXCEEDED"`), and an error with a status sends its `code` when set. An error matched by an earlier rule never reaches a later one, so an operational error whose message mentions CORS gets the fixed CORS envelope. These values must never carry secrets or internal details (Source: `src/middleware/errorHandler.js:132–147`, `src/middleware/errorHandler.js:157–172`). The companion `notFoundHandler` is registered just before `errorHandler` and converts unmatched routes into a 404 operational error that flows through the same pipeline (Source: `src/middleware/errorHandler.js:319–324`). In production, the envelope never includes `stack`, and errors outside the validation, rate-limit, CORS, and operational categories get the status reason phrase or a generic message instead of their own `err.message` (Source: `src/middleware/errorHandler.js:165–183`).
 
 ## Security Features
 
