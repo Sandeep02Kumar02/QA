@@ -282,7 +282,7 @@ const resolveStatusCode = (err) => {
  * @param {Function} next - Express next function; unused, but Express only treats middleware that declares four parameters as an error handler
  * @returns {void}
  */
-const errorHandler = (err, req, res, next) => { // eslint-disable-line no-unused-vars
+const errorHandler = (err, req, res, next) => {
   logError(err, req);
 
   const statusCode = resolveStatusCode(err);
@@ -301,9 +301,13 @@ const errorHandler = (err, req, res, next) => { // eslint-disable-line no-unused
  * Middleware to handle 404 errors for routes that don't exist.
  * Should be registered after all route handlers but before the error handler.
  *
- * It forwards an operational 404 error without a `code`, so the error handler
- * responds with `error: 'OPERATIONAL_ERROR'` and the message
- * `Route not found: <METHOD> <originalUrl>`.
+ * It forwards an operational 404 error without a `code`, carrying the message
+ * `Route not found: <METHOD> <originalUrl>`. The error handler answers with
+ * `error: 'OPERATIONAL_ERROR'` and that message, unless the message contains
+ * 'cors' in any case, which the path or query string can supply (e.g.
+ * `GET /api/cors`). The earlier CORS rule then sends the fixed CORS envelope
+ * (`error: 'CORS_ERROR'`, message 'Cross-Origin Request Blocked'), and the
+ * status stays 404 (see the rule precedence note in the module description).
  *
  * @example
  * // Register after routes, before error handler

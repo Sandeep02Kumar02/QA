@@ -146,9 +146,9 @@ const skip = (req) => {
  * 1-minute window in development. Window and limit are read once at module
  * load and accept positive integers only.
  *
- * `message` is the response express-rate-limit's default handler would send;
- * the limiters in `src/middleware/rateLimiter.js` supply their own `handler`,
- * so it is not the envelope they return.
+ * `message` is the response express-rate-limit's default handler would send.
+ * `generalLimiter` supplies its own `handler` and envelope fields instead, so
+ * this object is not the envelope it returns.
  *
  * Environment Variables:
  * - RATE_LIMIT_WINDOW_MS: Window duration in milliseconds
@@ -191,7 +191,7 @@ export const rateLimitConfig = {
  * @property {number} limit - 5 requests maximum (50 in development)
  * @property {string} standardHeaders - RateLimit header standard ('draft-8')
  * @property {boolean} legacyHeaders - Disable legacy headers
- * @property {object} message - Default-handler response for rate-limited auth requests
+ * @property {object} message - Default-handler response; `authLimiter`'s 429 envelope reuses all but `retryAfter`
  */
 export const authLimiterConfig = {
   windowMs: FIFTEEN_MINUTES_MS,
@@ -220,7 +220,7 @@ export const authLimiterConfig = {
  * @property {number} limit - 30 requests maximum (300 in development)
  * @property {string} standardHeaders - RateLimit header standard ('draft-8')
  * @property {boolean} legacyHeaders - Disable legacy headers
- * @property {object} message - Default-handler response for rate-limited public requests
+ * @property {object} message - Default-handler response; `publicLimiter`'s 429 envelope reuses all but `retryAfter`
  */
 export const publicLimiterConfig = {
   windowMs: ONE_MINUTE_MS,

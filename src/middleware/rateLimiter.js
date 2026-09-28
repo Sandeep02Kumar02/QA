@@ -49,7 +49,7 @@ import {
  * so the error-handling middleware answers instead of this handler (HTTP 500
  * from `errorHandler` in this application).
  *
- * @param {object} envelope - Profile-specific envelope fields
+ * @param {object} envelope - Profile-specific envelope fields; any other property is ignored
  * @param {string} envelope.message - Human-readable explanation
  * @param {string} envelope.error - Machine-readable error code
  * @param {string} envelope.type - Limiter profile identifier
@@ -58,12 +58,12 @@ import {
  * @returns {Function} express-rate-limit handler with signature (req, res)
  *
  * @example
- * const handler = createRateLimitHandler({
- *   message: 'Too many requests from this IP. Please slow down.',
- *   error: 'PUBLIC_RATE_LIMIT_EXCEEDED',
- *   type: 'public'
+ * // Envelope fields from a profile config's `message` object, as authLimiter
+ * // and publicLimiter use; that object's `retryAfter` hint is ignored.
+ * rateLimit({
+ *   ...publicLimiterConfig,
+ *   handler: createRateLimitHandler(publicLimiterConfig.message)
  * });
- * rateLimit({ ...publicLimiterConfig, handler });
  */
 const createRateLimitHandler = ({ message, error, type, includeQuota = false, suggestion }) => (req, res) => {
   const info = req.rateLimit;
@@ -90,7 +90,8 @@ const createRateLimitHandler = ({ message, error, type, includeQuota = false, su
  * Standard API limiter for most endpoints, built from `rateLimitConfig`.
  * Configured for 100 requests per 15-minute window in production,
  * or higher limits in development for easier testing. Its 429 envelope
- * includes `limit` and `remaining`.
+ * includes `limit` and `remaining`; its fields are set here because
+ * `rateLimitConfig.message` carries different `message` text.
  *
  * @example
  * // Apply to all routes
@@ -116,8 +117,10 @@ export const generalLimiter = rateLimit({
  *
  * Stricter limiter for authentication endpoints to prevent brute force attacks,
  * built from `authLimiterConfig`. Configured for 5 requests per 15-minute
- * window to significantly limit credential stuffing and password guessing
- * attempts. Its 429 envelope includes a password-reset `suggestion`.
+ * window in production (50 in development) to significantly limit credential
+ * stuffing and password guessing attempts. Its 429 envelope takes `message`,
+ * `error`, `type`, and the password-reset `suggestion` from
+ * `authLimiterConfig.message`.
  *
  * Use this on:
  * - /auth/login
@@ -133,20 +136,17 @@ export const generalLimiter = rateLimit({
  */
 export const authLimiter = rateLimit({
   ...authLimiterConfig,
-  handler: createRateLimitHandler({
-    message: 'Too many authentication attempts. Please try again later.',
-    error: 'AUTH_RATE_LIMIT_EXCEEDED',
-    type: 'authentication',
-    suggestion: 'If you forgot your password, please use the password reset feature.'
-  })
+  handler: createRateLimitHandler(authLimiterConfig.message)
 });
 
 /**
  * Public Endpoint Rate Limiter
  *
  * Moderate limiter for public-facing endpoints, built from
- * `publicLimiterConfig`. Configured for 30 requests per minute to balance
- * accessibility with protection against automated abuse.
+ * `publicLimiterConfig`. Configured for 30 requests per minute in production
+ * (300 in development) to balance accessibility with protection against
+ * automated abuse. Its 429 envelope takes `message`, `error`, and `type` from
+ * `publicLimiterConfig.message`.
  *
  * Use this on:
  * - Health check endpoints
@@ -160,11 +160,7 @@ export const authLimiter = rateLimit({
  */
 export const publicLimiter = rateLimit({
   ...publicLimiterConfig,
-  handler: createRateLimitHandler({
-    message: 'Too many requests from this IP. Please slow down.',
-    error: 'PUBLIC_RATE_LIMIT_EXCEEDED',
-    type: 'public'
-  })
+  handler: createRateLimitHandler(publicLimiterConfig.message)
 });
 
 /**
