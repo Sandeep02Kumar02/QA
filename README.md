@@ -134,7 +134,7 @@ npm --version
    cp .env.example .env
    ```
 
-   The application does not read `.env` itself, so load it into the process environment before starting the server (see [Configuration](#configuration)).
+   The application does not read `.env` itself, so load it into the process environment before starting the server (see [Configuration](#configuration)) (Source: `src/index.js:78–116`, `package.json:11–12`, `package.json:32–43`).
 
 4. **Configure environment variables** (see [Configuration](#configuration))
 
