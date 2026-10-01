@@ -34,6 +34,7 @@ import errorHandler, { notFoundHandler } from './middleware/errorHandler.js';
 
 // Routes import
 import routes from './routes/index.js';
+import goodEveningRoutes from './routes/goodEvening.routes.js';
 
 /**
  * Express Application Instance
@@ -141,6 +142,15 @@ app.use(express.urlencoded({
  * - GET /api/health - Health check endpoints
  */
 app.use('/api', routes);
+
+/**
+ * Good Evening Route
+ * 
+ * GET /good-evening - Returns plain-text "Good evening".
+ * Mounted at the application root after the security middleware
+ * and before the Not Found handler.
+ */
+app.use('/good-evening', goodEveningRoutes);
 
 /**
  * Step 8: Not Found Handler
