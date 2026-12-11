@@ -16,6 +16,7 @@
  * 
  * Available Endpoints:
  * - GET /api           - Root API information and endpoint discovery
+ * - GET /api/greeting  - Greeting endpoint returning "Good evening"
  * - GET /api/health    - Basic health check
  * - GET /api/health/ready - Readiness probe for container orchestration
  * - GET /api/health/live  - Liveness probe for container orchestration
@@ -55,7 +56,8 @@ const router = Router();
  *     "health": "/api/health",
  *     "healthReady": "/api/health/ready",
  *     "healthLive": "/api/health/live",
- *     "healthInfo": "/api/health/info"
+ *     "healthInfo": "/api/health/info",
+ *     "greeting": "/api/greeting"
  *   }
  * }
  */
@@ -69,9 +71,22 @@ router.get('/', (req, res) => {
       health: '/api/health',
       healthReady: '/api/health/ready',
       healthLive: '/api/health/live',
-      healthInfo: '/api/health/info'
+      healthInfo: '/api/health/info',
+      greeting: '/api/greeting'
     }
   });
+});
+
+/**
+ * Greeting Endpoint
+ *
+ * Returns a plain-text greeting.
+ *
+ * @route GET /api/greeting
+ * @returns {string} 200 - Plain-text body "Good evening"
+ */
+router.get('/greeting', (req, res) => {
+  res.status(200).send('Good evening');
 });
 
 /**
