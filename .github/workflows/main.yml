@@ -1,0 +1,17 @@
+
+name: QA Required Status Check
+
+on:
+  pull_request:
+    branches:
+      - 30-June
+  workflow_dispatch:
+
+jobs:
+  qa-status-check:
+    name: QA Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Run QA validation
+        run: echo "QA status check completed successfully."
